@@ -160,6 +160,7 @@ table.cuadro tr.g td{background:color-mix(in srgb,var(--logo2) 16%,var(--surface
 
 <!-- norma de emisión PDF ING: fuente única en mesa-ing/norma/ing-norma.js; lo que sigue es el respaldo -->
 <script src="/mesa-ing/norma/ing-norma.js"></script>
+<script src="/mesa-ing/norma/ajuste-ing.js"></script>
 <script>window.ING_NORMA=window.ING_NORMA||{empresa:'ING ESTRUCTURAL — Proyectos Civiles e Industriales',direccion:'Angol 47, of. 404, Concepción · +56 9 9884 7164',personal:'J. GERMÁN AGUILERA HAFNER — Ingeniero Civil',firma:['J. GERMÁN AGUILERA HAFNER','Ingeniero Civil','ING Estructural'],autor:'ING Estructural',papel:'letter'};</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -704,7 +705,9 @@ function wrapT(s,width,size,bold){const out=[];String(s??"").split(/\n/).forEach
   if(tw(t,size,bold)<=width){line=t;return}if(line)out.push(line);
   if(tw(word,size,bold)>width){let cur="";for(const c of word){if(tw(cur+c,size,bold)>width){out.push(cur);cur=c}else cur+=c}line=cur}else line=word});out.push(line)});return out.length?out:[""]}
 const hex=c=>{const n=parseInt(c,16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(" ")};
-class MiniPDF{constructor(o){this.o=o;this.W=612;this.H=792;this.L=45.1;this.R=612-70.9;this.T=792-113.45;this.B=70.9+14;this.pages=[];this.newPage()}
+class MiniPDF{constructor(o){this.o=o;this.W=612;this.H=792;this.L=45.1;this.R=612-70.9;this.T=792-113.45;this.B=70.9+14;this.pages=[];this.clave="revisor:"+(o.title||"")+"|"+(o.sub||"");
+  // ajustes de hoja (mesa-ing/norma/ajuste-ing.js): cada título, párrafo y tabla es un bloque que se puede bajar o pasar de hoja
+  this.aj=window.AJUSTE_ING?AJUSTE_ING.registro(this.clave,{pag:()=>this.pages.length-1,y:()=>this.H-this.y,hoja:()=>this.newPage(),bajar:d=>{this.y-=d},inicio:this.H-this.T,fondo:this.H-this.B,x0:this.L,x1:this.R}):null;this.newPage()}
  get cw(){return this.R-this.L}
  newPage(){this.ops=[];this.pages.push(this.ops);this.y=this.T}
  txt(x,y,s,size,bold,color){this.ops.push(`BT /${bold?"F2":"F1"} ${size} Tf ${hex(color||"000000")} rg ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfStr(s)}) Tj ET`)}
@@ -747,7 +750,13 @@ class MiniPDF{constructor(o){this.o=o;this.W=612;this.H=792;this.L=45.1;this.R=6
    else if(o.stream!==undefined){push(`<< /Length ${o.stream.length} >>\nstream\n`);push(o.stream);push("\nendstream\nendobj\n")}
    else if(o.img){const L=o.img;push(`<< /Type /XObject /Subtype /Image /Width ${L.w} /Height ${L.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${L.data.length} >>\nstream\n`);push(L.data);push("\nendstream\nendobj\n")}});
   const xref=off;let x=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`;offs.forEach(o=>x+=String(o).padStart(10,"0")+" 00000 n \n");
-  push(x+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:"application/pdf"})}}
+  push(x+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`);const B=new Blob(parts,{type:"application/pdf"});B.zonas=this.aj?this.aj.zonas:[];B.clave=this.clave;return B}}
+["para","h1","h2","table"].forEach(m=>{const f=MiniPDF.prototype[m];MiniPDF.prototype[m]=function(...a){if(!this.aj)return f.apply(this,a);
+ const c=m==="table"?"Tabla "+[...(a[0]||[]),...((a[1]||[])[0]||[]).map(x=>x&&typeof x==="object"?x.text:x)].join(" "):a[0];return this.aj.bloque(c,()=>f.apply(this,a))}});
+/* Emite un PDF del Revisor: se muestra en hojas con los botones de ajuste y desde ahí se guarda (y, si hay, se ajusta el Word) */
+async function emitirPdf(gen,nombre,word){if(!window.AJUSTE_ING)return saveBlob(await gen(),nombre);
+ const b0=await gen();let uso=false;const bot=[{t:"⬇ Guardar PDF",fn:b=>saveBlob(b,nombre)}];if(word)bot.push({t:"📝 Ajustar el Word",fn:async()=>AJUSTE_ING.word(await word(),nombre.replace(/\.pdf$/i,".docx"))});
+ return AJUSTE_ING.pdf({nombre,clave:b0.clave,generar:()=>{if(!uso){uso=true;return b0}return gen()},botones:bot})}
 async function logoJpeg(){const img=$("header .logo img");if(!img)return null;await (img.decode?img.decode().catch(()=>{}):Promise.resolve());
  const c=document.createElement("canvas");c.width=img.naturalWidth||530;c.height=img.naturalHeight||171;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
  const d=c.toDataURL("image/jpeg",0.92);const b=atob(d.split(",")[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return{data:u,w:c.width,h:c.height}}
@@ -790,7 +799,7 @@ function xlsxReport(M){const H=t=>({v:t,s:1}),T=t=>({v:t,s:2}),Cc=t=>({v:t,s:8})
   {name:"Resumen",rows:res,cols:[12,14,8,8,8,12,12,12,13],merges:["A1:I1","A2:I2"]}],"Registro de observaciones")}
 
 async function exportFmt(kind,M){M=M||curModel();if(!M){toast("Primero genera o pega un informe");return}const base=`${fileBase(M)}_${slugName(M.proyecto)}_${M.fecha}`;
- try{if(kind==="word")return downloadWord(M);if(kind==="pdf"){toast("Generando PDF…");return saveBlob(await pdfReport(M),base+".pdf")}
+ try{if(kind==="word")return downloadWord(M);if(kind==="pdf"){toast("Generando PDF…");return emitirPdf(()=>pdfReport(M),base+".pdf",()=>wordING(M))}
   if(kind==="xlsx")return saveBlob(xlsxReport(M),`Registro_Observaciones_${slugName(M.proyecto)}_${M.fecha}.xlsx`)}catch(e){console.error(e);toast("No se pudo generar: "+(e.message||e))}}
 
 /* ---- Cubicación ---- */
@@ -908,7 +917,7 @@ $("#btnOrdenar").onclick=()=>modelFromPaste();
 $("#btnWord").onclick=()=>exportFmt("word");$("#btnPdf").onclick=()=>exportFmt("pdf");$("#btnXls").onclick=()=>exportFmt("xlsx");
 $("#btnCub").onclick=()=>cubFromPaste();
 $("#btnCubXls").onclick=()=>{const D=lastCub||cubFromPaste();if(D)saveBlob(xlsxCub(D),`Cubicacion_${slugName(D.proyecto)}_${D.fecha}.xlsx`)};
-$("#btnCubPdf").onclick=async()=>{const D=lastCub||cubFromPaste();if(D){toast("Generando PDF…");try{saveBlob(await pdfCub(D),`Cubicacion_${slugName(D.proyecto)}_${D.fecha}.pdf`)}catch(e){toast("No se pudo generar el PDF")}}};
+$("#btnCubPdf").onclick=async()=>{const D=lastCub||cubFromPaste();if(D){toast("Generando PDF…");try{await emitirPdf(()=>pdfCub(D),`Cubicacion_${slugName(D.proyecto)}_${D.fecha}.pdf`)}catch(e){toast("No se pudo generar el PDF")}}};
 $("#pegCub").addEventListener("input",()=>{lastCub=null});$("#pegado").addEventListener("input",()=>{lastModel=null});
 
 /* ===== Resultados por etapa y carpeta «Revisor Planos» ===== */
