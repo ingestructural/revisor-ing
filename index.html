@@ -970,10 +970,14 @@ $("#btnReset").onclick=()=>{const b=$("#btnReset");if(b.dataset.arm){clearTimeou
 $("#btnReset2").onclick=()=>{$("#btnReset").scrollIntoView({behavior:"smooth",block:"center"});$("#btnReset").click()};
 fStatus();
 /* ===== Revisión general desde DXF (exacta, sin IA): cotas, cadenas, textos, escalas y cajetines ===== */
-let DXQ=[];
+let DXQ=[],DXSTY={};
+/* número que declara el texto de una cota; null si es una letra, fórmula o diámetro (P1, h/4, 8Ø) */
+function dimNum(raw){const s=String(raw||"");let m=s.match(/=\s*(\d+(?:[.,]\d+)?)\s*(?:mm|cm|m)?\s*$/i);if(m)return parseFloat(m[1].replace(",","."));
+ m=s.match(/^\s*(\d+)\s*(?:ESP\w*\.?)?\s*@\s*(\d+(?:[.,]\d+)?)/i);if(m)return parseInt(m[1],10)*parseFloat(m[2].replace(",","."));
+ m=s.match(/^\s*(-?\d+(?:[.,]\d+)?)(?![\d.,]|\s*(?:[Ø%"\/x×]|ESP))/i);return m?parseFloat(m[1].replace(",",".")):null}
 function dxfRead(txt){
  const L=txt.split(/\r?\n/);const P=[];for(let i=0;i+1<L.length;i+=2){const c=parseInt(L[i],10);if(isNaN(c))continue;P.push([c,L[i+1]])}
- const D={hdr:{},layers:{},dims:{},brec:{},layouts:[],blocks:{},ents:[]};
+ const D={hdr:{},layers:{},dims:{},sty:{},brec:{},layouts:[],blocks:{},ents:[]};
  let i=0,sec="";const N=P.length;
  const readEnt=()=>{const e={t:P[i][1].trim(),g:[]};i++;while(i<N&&P[i][0]!==0){e.g.push(P[i]);i++}return e};
  while(i<N){const [c,v]=P[i];
@@ -985,15 +989,17 @@ function dxfRead(txt){
   const e=readEnt();
   if(sec==="TABLES"){
    if(e.t==="LAYER"){const n=gs(e,2);D.layers[n.toUpperCase()]={off:gn(e,62,7)<0,frozen:(gn(e,70,0)&1)===1}}
-   else if(e.t==="DIMSTYLE"){D.dims[gs(e,2).toUpperCase()]={txt:gn(e,140,2.5),sc:gn(e,40,1),lfac:gn(e,144,1),dec:gn(e,271,2)}}
+   else if(e.t==="DIMSTYLE"){D.dims[gs(e,2).toUpperCase()]={sty:gs(e,340).toUpperCase(),txt:gn(e,140,2.5),sc:gn(e,40,1),lfac:gn(e,144,1),dec:gn(e,271,2)}}
+   else if(e.t==="STYLE"){const wf=gn(e,41,1)||1;D.sty[gs(e,5).toUpperCase()]=wf;D.sty["N:"+gs(e,2).toUpperCase()]=wf}
    else if(e.t==="BLOCK_RECORD"){D.brec[gs(e,5).toUpperCase()]=gs(e,2)}}
   else if(sec==="BLOCKS"){
    if(e.t==="BLOCK"){D._cb={name:gs(e,2),bx:gn(e,10,0),by:gn(e,20,0),ents:[]};D.blocks[D._cb.name.toUpperCase()]=D._cb}
    else if(e.t==="ENDBLK"){D._cb=null}
    else if(D._cb){D._cb.ents.push(e)}}
   else if(sec==="ENTITIES"){D.ents.push(e)}
-  else if(sec==="OBJECTS"){if(e.t==="LAYOUT"){D.layouts.push({name:gs(e,1),tab:gn(e,71,0),br:gs(e,340).toUpperCase()})}}
+  else if(sec==="OBJECTS"){if(e.t==="LAYOUT"){const k=e.g.findIndex(p=>p[0]===100&&String(p[1]).trim()==="AcDbLayout");const L=k<0?e:{t:e.t,g:e.g.slice(k)};D.layouts.push({name:gs(L,1),tab:gn(L,71,0),br:(gs(L,330)||gs(e,340)).toUpperCase()})}}
  }
+ Object.values(D.dims).forEach(d=>{d.wf=D.sty[d.sty]||1});DXSTY=D.sty;
  // entidades de presentaciones no activas (bloques *Paper_Space0…)
  Object.values(D.blocks).forEach(b=>{if(/^\*paper_space./i.test(b.name))b.ents.forEach(e=>D.ents.push(e))});
  return D}
@@ -1002,21 +1008,25 @@ function gs(e,c){const v=gv(e,c);return v===undefined?"":String(v).trim()}
 function gn(e,c,d){const v=gv(e,c);if(v===undefined)return d;const n=parseFloat(v);return isFinite(n)?n:d}
 function gall(e,c){return e.g.filter(p=>p[0]===c).map(p=>parseFloat(p[1]))}
 function dxfTxt(s){return String(s||"").replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16))).replace(/%%[cC]/g,"Ø").replace(/%%[dD]/g,"°").replace(/%%[pP]/g,"±").replace(/%%%/g,"%").replace(/%%[uUoOkK]/g,"")
- .replace(/\\P/g,"\n").replace(/\\S([^;^#\/]*)[\^#\/]([^;]*);/g,"$1/$2").replace(/\\[ACcFfHhQqTtWwp][^;\\]*;/g,"").replace(/\\[LlOoKkNX]/g,"").replace(/\\~/g," ").replace(/\\\\/g,"\\").replace(/[{}]/g,"").trim()}
+ .replace(/\\[PX]/g,"\n").replace(/\\S([^;^#\/]*)[\^#\/]([^;]*);/g,"$1/$2").replace(/\\[ACcFfHhQqTtWwp][^;\\]*;/g,"").replace(/\\[LlOoKkN]/g,"").replace(/\\~/g," ").replace(/\\\\/g,"\\").replace(/[{}]/g,"").trim()}
 const f2=v=>{const r=Math.round(v*100)/100;return String(r).replace(".",",")};
 function nfmt(v,dec){const d=Math.max(0,Math.min(6,dec|0));let t=v.toFixed(d);if(d>0)t=t.replace(/0+$/,"").replace(/\.$/,"");return t.replace(".",",")}
 
 /* geometría de textos: caja rotada → AABB */
 function boxOf(x,y,w,h,rot,ox,oy){const c=Math.cos(rot),s=Math.sin(rot);const pts=[[ox,oy],[ox+w,oy],[ox+w,oy+h],[ox,oy+h]].map(([a,b])=>[x+a*c-b*s,y+a*s+b*c]);
- const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return{x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)}}
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return{x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys),poly:pts,ar:Math.abs(w*h)}}
+/* área común de dos rectángulos girados (recorte de polígonos convexos) */
+function polyInter(P,Q){let R=P.slice();const n=Q.length;for(let i=0;i<n&&R.length;i++){const a=Q[i],b=Q[(i+1)%n],side=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);const O=[];
+  for(let k=0;k<R.length;k++){const p=R[k],q=R[(k+1)%R.length],sp=side(p),sq=side(q);if(sp>=0)O.push(p);if((sp>=0)!==(sq>=0)){const t=sp/(sp-sq);O.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])}}R=O}
+ let A=0;for(let k=0;k<R.length;k++){const p=R[k],q=R[(k+1)%R.length];A+=(p[0]-R[0][0])*(q[1]-R[0][1])-(q[0]-R[0][0])*(p[1]-R[0][1])}return Math.abs(A/2)}
 const CW=0.72; // ancho medio de carácter / altura (fuentes SHX romanas)
 function textItem(e,xf){const t=e.t;let s,x,y,h,rot,w,H,ox,oy;
  if(t==="TEXT"||t==="ATTRIB"){if(t==="ATTRIB"&&(gn(e,70,0)&1))return null;s=dxfTxt(gs(e,1));if(!s)return null;h=gn(e,40,0);rot=gn(e,50,0)*Math.PI/180;const wf=gn(e,41,1)||1;
   const ha=gn(e,72,0),va=t==="ATTRIB"?gn(e,74,0):gn(e,73,0);const al=ha||va;x=al?gn(e,11,gn(e,10,0)):gn(e,10,0);y=al?gn(e,21,gn(e,20,0)):gn(e,20,0);
   w=s.length*h*CW*wf;H=h;ox=-w*({1:.5,2:1,4:.5}[ha]||0);oy=-h*(ha===4?.5:({2:.5,3:1}[va]||0))}
  else if(t==="MTEXT"){s=dxfTxt(e.g.filter(p=>p[0]===3).map(p=>p[1]).join("")+(gv(e,1)||""));if(!s)return null;h=gn(e,40,0);x=gn(e,10,0);y=gn(e,20,0);const dx=gv(e,11);rot=dx!==undefined?Math.atan2(gn(e,21,0),gn(e,11,1)):gn(e,50,0)*Math.PI/180;
-  const lines=s.split("\n");const mx=Math.max(...lines.map(l=>l.length))*h*CW;const rw=gn(e,41,0);w=rw>0?Math.min(rw,mx):mx;
-  const nl=lines.reduce((a,l)=>a+Math.max(1,Math.ceil(l.length*h*CW/(w||1)-1e-9)),0);H=nl*h*1.55;const a=gn(e,71,1);ox=-w*[0,.5,1][(a-1)%3];oy=-H*[1,.5,0][Math.floor((a-1)/3)]}
+  const lines=s.split("\n");const wf=DXSTY["N:"+(gs(e,7)||"STANDARD").toUpperCase()]||1,mx=Math.max(...lines.map(l=>l.length))*h*CW*wf;const rw=gn(e,41,0);w=rw>0?Math.min(rw,mx):mx;
+  const nl=lines.reduce((a,l)=>a+Math.max(1,Math.ceil(l.length*h*CW*wf/(w||1)-1e-9)),0);H=nl*h*1.55;const a=gn(e,71,1);ox=-w*[0,.5,1][(a-1)%3];oy=-H*[1,.5,0][Math.floor((a-1)/3)]}
  else return null;
  if(!(h>0))return null;
  if(xf){const p=xf(x,y);x=p[0];y=p[1];h*=xf.s;w*=xf.s;H*=xf.s;ox*=xf.s;oy*=xf.s;rot+=xf.r}
@@ -1035,15 +1045,15 @@ function dxfAnalyze(D,fname){
  const M={texts:[],dims:[]},PS={};const ps=n=>PS[n]||(PS[n]={texts:[],dims:[],vps:[],ins:[],rects:[]});
  const dsty=n=>D.dims[(n||"STANDARD").toUpperCase()]||D.dims.STANDARD||{txt:2.5,sc:1,lfac:1,dec:2};
  let lastIns=null;
- for(const e of D.ents){const sp=space(e);if(!sp)continue;if(e.t!=="ATTRIB"&&e.t!=="SEQEND")lastIns=null;if(hidden(e)&&e.t!=="VIEWPORT"&&e.t!=="ATTRIB")continue;
+ for(const e of D.ents){const sp=e.t==="ATTRIB"&&lastIns?lastIns.sp:space(e);if(!sp)continue;if(e.t!=="ATTRIB"&&e.t!=="SEQEND")lastIns=null;if(hidden(e)&&e.t!=="VIEWPORT"&&e.t!=="ATTRIB")continue;
   const tgt=sp==="M"?M:ps(sp);
-  if(e.t==="INSERT"){const bn=gs(e,2),b=D.blocks[bn.toUpperCase()];const rec={e,b,bn,att:[]};lastIns=rec;if(sp!=="M")tgt.ins.push(rec);
+  if(e.t==="INSERT"){const bn=gs(e,2),b=D.blocks[bn.toUpperCase()];const rec={e,b,bn,sp,att:[]};lastIns=rec;if(sp!=="M")tgt.ins.push(rec);
    if(b&&!/^\*(D|X|MODEL_SPACE|PAPER_SPACE)/i.test(bn)&&gn(e,70,0)<=1&&gn(e,71,0)<=1){const xf=blockXf(e,b);b.ents.forEach(be=>{if(be.t==="TEXT"||be.t==="MTEXT"){const it=textItem(be,xf);if(it){it.lay=gs(e,8);it.hd=gs(e,5)+"/"+gs(be,5);tgt.texts.push(it)}}})}}
-  else if(e.t==="ATTRIB"){if(lastIns)lastIns.att.push({tag:gs(e,2).toUpperCase(),val:dxfTxt(gs(e,1))});const it=textItem(e);if(it&&!hidden(e))tgt.texts.push(it)}
+  else if(e.t==="ATTRIB"){if(lastIns){const tg=gs(e,2),k=lastIns.att.length,df=lastIns.b?lastIns.b.ents.filter(x=>x.t==="ATTDEF"&&!(gn(x,70,0)&2)):[];const m=df.filter(x=>gs(x,2)===tg),n=lastIns.att.filter(a=>a.tag===tg.toUpperCase()).length;const q=df[k]&&gs(df[k],2)===tg?df[k]:m[n];lastIns.att.push({tag:tg.toUpperCase(),val:dxfTxt(gs(e,1)),pr:q?U(dxfTxt(gs(q,3))):""})}const it=textItem(e);if(it&&!hidden(e))tgt.texts.push(it)}
   else if(e.t==="TEXT"||e.t==="MTEXT"){const it=textItem(e);if(it)tgt.texts.push(it)}
-  else if(e.t==="DIMENSION"){const ty=gn(e,70,0)&7;const st=dsty(gs(e,3));const meas=gn(e,42,NaN);const raw=dxfTxt(gs(e,1));
-   const d={hd:gs(e,5),lay:gs(e,8),ty,st,meas,raw,p1:[gn(e,13,0),gn(e,23,0)],p2:[gn(e,14,0),gn(e,24,0)],dp:[gn(e,10,0),gn(e,20,0)],tp:[gn(e,11,NaN),gn(e,21,NaN)],ang:gn(e,50,0)*Math.PI/180};
-   const disp=isFinite(meas)?nfmt(meas*st.lfac,st.dec):"";d.disp=raw?(raw.includes("<>")?raw.replace("<>",disp):raw):disp;tgt.dims.push(d)}
+  else if(e.t==="DIMENSION"){const ty=gn(e,70,0)&7;const st=dsty(gs(e,3));const meas=gn(e,42,NaN);const raw0=dxfTxt(gs(e,1)),raw=raw0.replace(/\s*\n\s*/g," ");
+   const d={hd:gs(e,5),lay:gs(e,8),ty,st,meas,raw,und:/\\L/.test(gs(e,1)),p1:[gn(e,13,0),gn(e,23,0)],p2:[gn(e,14,0),gn(e,24,0)],dp:[gn(e,10,0),gn(e,20,0)],tp:[gn(e,11,NaN),gn(e,21,NaN)],ang:gn(e,50,0)*Math.PI/180};
+   const disp=isFinite(meas)?nfmt(meas*st.lfac,st.dec):"";d.disp=raw?(raw.includes("<>")?raw.replace("<>",disp):raw):disp;d.ls=(raw0?raw0.replace("<>",disp):disp).split("\n").map(x=>x.trim()).filter(Boolean);tgt.dims.push(d)}
   else if(e.t==="LWPOLYLINE"&&sp!=="M"&&(gn(e,70,0)&1)){const X=gall(e,10),Y=gall(e,20);if(X.length>=4&&X.length<=5)tgt.rects.push({x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)})}
   else if(e.t==="VIEWPORT"&&sp!=="M"){const vh=gn(e,45,0),ph=gn(e,41,0),pw=gn(e,40,0);if(gn(e,69,0)===1||!(vh>0)||!(ph>0)||!(pw>0))continue;
    tgt.vps.push({cx:gn(e,10,0),cy:gn(e,20,0),pw,ph,vx:gn(e,12,0),vy:gn(e,22,0),vh,vw:vh*pw/ph,sc:ph/vh,id:gn(e,69,0)})}}
@@ -1064,10 +1074,10 @@ function dxfAnalyze(D,fname){
   const fw=Math.max(0,...frames.filter(f=>!f.whole).map(f=>f.x1-f.x0),...S0.vps.map(v=>v.pw));if(fw&&fw<15)pf=1000;else if(fw&&fw<150)pf=10}
  if(!sheets.length&&(M.texts.length||M.dims.length))sheets.push({layout:"MODELO",k:0,nfr:1,F:{whole:true},att:[],vps:[],ptexts:[],pdims:[],model:true});
  /* identificación de cada lámina */
- const CODE=/^[A-Z]{1,4}[-_. ]?\d{1,4}[A-Z]?$/i;
+ const CODE=/^[A-Z]{1,4}[-_. ]?\d{1,4}[A-Z]?$/i;const CODEL=/^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{1,8}([-_.][A-Z0-9]{1,10}){2,}$/i;
  sheets.forEach((s,i)=>{const A=s.att.filter(a=>a.val);const pick=re=>{const x=A.filter(a=>re.test(a.tag));return x.sort((a,b)=>b.val.length-a.val.length)[0]};
-  const c=A.find(a=>/L[ÁA]M|PLANO|COD|^N(UM|RO|°|O)?\b|DWG|SHEET/i.test(a.tag)&&CODE.test(a.val.replace(/\s/g,"")))||A.find(a=>CODE.test(a.val.replace(/\s/g,"")));
-  s.code=c?U(c.val.replace(/\s+/g,"")):"";const t=pick(/T[IÍ]T|NOMBRE|DESCRIP|CONTEN/i);s.title=t?U(t.val):"";const r=pick(/REV/i);s.rev=r?U(r.val):"";const es=pick(/ESC|SCALE/i);s.esc=es?U(es.val):"";
+  const c=A.find(a=>/L[ÁA]M|PLANO|COD|^N(UM|RO|°|O)?\b|DWG|SHEET/i.test(a.tag)&&CODE.test(a.val.replace(/\s/g,"")))||A.find(a=>/^(PLANO|L[ÁA]MINA|C[ÓO]DIGO)/.test(a.pr||"")&&CODEL.test(a.val.replace(/\s/g,"")))||A.find(a=>CODE.test(a.val.replace(/\s/g,"")))||A.find(a=>CODEL.test(a.val.replace(/\s/g,"")));
+  s.code=c?U(c.val.replace(/\s+/g,"")):"";const t=pick(/T[IÍ]T|NOMBRE|DESCRIP|CONTEN/i);const ti=A.filter(a=>/^(IDENTIFICACI|T[IÍ]TULO|CONTENIDO|DESCRIPCI)/.test(a.pr||""));s.title=t?U(t.val):ti.map(a=>U(a.val)).reverse().join(" · ");const r=pick(/REV/i)||A.find(a=>/^REVISI[OÓ]N/.test(a.pr||""));s.rev=r?U(r.val):"";const es=pick(/ESC|SCALE/i)||A.find(a=>/^ESCALA/.test(a.pr||""));s.esc=es?U(es.val):"";
   s.lab=s.code||(s.nfr>1?`L${String(sheets.filter(x=>x.layout===s.layout).indexOf(s)+1).padStart(2,"0")}`:U(s.layout));s.file=fname;
   s.attEmpty=s.nfr>1||s.att.length?A.length===0:false});
  /* contenido de cada lámina: lo del modelo visible en sus viewports + lo dibujado en papel */
@@ -1089,15 +1099,15 @@ function dxfChecks(R){const out=[];const add=(s,o)=>out.push(Object.assign({shee
  R.sheets.forEach(s=>{
   // 1) cotas con valor escrito distinto al medido
   const dims=[...s.md,...s.pdims];
-  dims.forEach(d=>{if(!d.raw||d.raw.includes("<>")||!isFinite(d.meas)||d.ty===2||d.ty===5)return;const m=d.raw.match(/-?\d+(?:[.,]\d+)?/);if(!m)return;
-   const num=parseFloat(m[0].replace(",","."));const real=d.meas*d.st.lfac;const tol=Math.max(0.51*Math.pow(10,-d.st.dec),0.005*Math.abs(real));if(Math.abs(num-real)<=tol)return;
+  dims.forEach(d=>{if(!d.raw||d.raw.includes("<>")||!isFinite(d.meas)||d.ty===2||d.ty===5)return;const num=dimNum(d.raw);if(num===null)return;
+   const real=d.meas*d.st.lfac;const tol=Math.max(0.51*Math.pow(10,-d.st.dec),0.005*Math.abs(real));if(Math.abs(num-real)<=tol)return;
    const unit=[0.1,10,0.01,100,0.001,1000].some(k=>Math.abs(num-real*k)<=Math.max(tol*Math.abs(k),0.005*Math.abs(real*k)));if(!once("ov"+d.hd))return;
-   add(s,{cat:"Cotas",item:"CT-01",elem:"COTA «"+d.raw+"»",ubic:loc({x:d.dp[0],y:d.dp[1],lay:d.lay}),prob:`El texto de la cota fue reemplazado: dice «${d.raw}» pero la medida real dibujada es ${nfmt(real,Math.max(d.st.dec,1))}.`,
-    sol:unit?"Verificar si el texto está en otra unidad a propósito; si no, devolver la cota al valor medido (texto «<>») o corregir el dibujo.":"Devolver la cota al valor medido (texto «<>») o corregir la geometría para que coincida con el valor escrito.",tipo:unit?"Verificar contra original":"Corregir",prio:unit?"Media":"Alta",key:"ov|"+d.hd})});
+   add(s,{cat:"Cotas",item:"CT-01",elem:"COTA «"+d.raw+"»",ubic:loc({x:d.dp[0],y:d.dp[1],lay:d.lay}),prob:`El texto de la cota fue reemplazado: dice «${d.raw}» pero la medida real dibujada es ${nfmt(real,Math.max(d.st.dec,1))}.${d.und?" El texto está subrayado (posible cota fuera de escala a propósito).":""}`,
+    sol:d.und?"Confirmar que está fuera de escala a propósito y que el valor escrito es el correcto.":unit?"Verificar si el texto está en otra unidad a propósito; si no, devolver la cota al valor medido (texto «<>») o corregir el dibujo.":"Devolver la cota al valor medido (texto «<>») o corregir la geometría para que coincida con el valor escrito.",tipo:unit||d.und?"Verificar contra original":"Corregir",prio:unit||d.und?"Media":"Alta",key:"ov|"+d.hd})});
   // 2) cadenas de cotas: filas, totales, tramos faltantes, superpuestas, repetidas
   const lin=dims.filter(d=>(d.ty===0||d.ty===1)&&isFinite(d.meas)&&d.meas>0).map(d=>{let u;if(d.ty===0)u=[Math.cos(d.ang),Math.sin(d.ang)];else{const dx=d.p2[0]-d.p1[0],dy=d.p2[1]-d.p1[1],l=Math.hypot(dx,dy)||1;u=[dx/l,dy/l]}
    let a=Math.atan2(u[1],u[0]);if(a<0)a+=Math.PI;if(a>=Math.PI-1e-6)a-=Math.PI;u=[Math.cos(a),Math.sin(a)];const n=[-u[1],u[0]];const pa=d.p1[0]*u[0]+d.p1[1]*u[1],pb=d.p2[0]*u[0]+d.p2[1]*u[1];
-   const m=d.raw&&!d.raw.includes("<>")?(d.raw.match(/-?\d+(?:[.,]\d+)?/)||[])[0]:null;const val=m?parseFloat(m.replace(",",".")):d.meas*d.st.lfac;
+   const m=d.raw&&!d.raw.includes("<>")?dimNum(d.raw):null;const val=m!==null?m:d.meas*d.st.lfac;
    return Object.assign({},d,{a:Math.round(a*1800/Math.PI),lo:Math.min(pa,pb),hi:Math.max(pa,pb),off:d.dp[0]*n[0]+d.dp[1]*n[1],val})});
   if(lin.length>1){const med=lin.map(d=>d.hi-d.lo).sort((a,b)=>a-b)[Math.floor(lin.length/2)]||1;const eps=Math.max(1e-6,med*0.002),rt=Math.max(1e-6,med*0.01);
    const rows=[];lin.sort((a,b)=>a.a-b.a||a.off-b.off).forEach(d=>{let r=rows.find(r=>r.a===d.a&&Math.abs(r.off-d.off)<=rt);if(!r){r={a:d.a,off:d.off,ds:[]};rows.push(r)}r.ds.push(d)});
@@ -1114,12 +1124,12 @@ function dxfChecks(R){const out=[];const add=(s,o)=>out.push(Object.assign({shee
     const sum=ins.reduce((a,d)=>a+d.val,0);const tol=Math.max(0.51*Math.pow(10,-dec)*ins.length,0.002*Math.abs(T.val));
     if(Math.abs(sum-T.val)>tol&&!usedH.has("ov"+T.hd)&&once("sum"+T.hd))add(s,{cat:"Cotas",item:"CT-05",elem:"CADENA DE COTAS (TOTAL "+T.disp+")",ubic:loc({x:T.dp[0],y:T.dp[1],lay:T.lay}),prob:`Las cotas parciales (${ins.map(d=>d.disp).join(" + ")}) suman ${nfmt(sum,dec)}, pero la cota total dice ${T.disp}.`,sol:"Revisar las cotas con texto reemplazado y dejar parciales y total coherentes con el dibujo.",tipo:"Corregir",prio:"Alta",key:"sum|"+T.hd})})}
   // 3) textos y cotas sobrepuestos (en el modelo y en el papel)
-  const dimBoxes=ds=>ds.filter(d=>isFinite(d.tp[0])&&d.disp).map(d=>{let h=d.st.txt*(d.st.sc||1);if(!d.st.sc&&d.vp&&d.vp.sc)h=d.st.txt/d.vp.sc;const w=d.disp.length*h*CW;
-   let a=d.ty===0?d.ang:Math.atan2(d.p2[1]-d.p1[1],d.p2[0]-d.p1[0]);if(a>Math.PI/2+1e-6||a<-Math.PI/2-1e-6)a+=Math.PI;return Object.assign(boxOf(d.tp[0],d.tp[1],w,h,a,-w/2,-h/2),{s:d.disp,x:d.tp[0],y:d.tp[1],h,lay:d.lay,hd:d.hd,kind:"D",vp:d.vp})});
+  const dimBoxes=ds=>ds.filter(d=>isFinite(d.tp[0])&&d.disp).map(d=>{let h=d.st.txt*(d.st.sc||1);if(!d.st.sc&&d.vp&&d.vp.sc)h=d.st.txt/d.vp.sc;const w=Math.max(1,...d.ls.map(x=>x.length))*h*CW*(d.st.wf||1);const hh=h*(1+1.6*(d.ls.length-1));
+   let a=d.ty===0?d.ang:Math.atan2(d.p2[1]-d.p1[1],d.p2[0]-d.p1[0]);if(a>Math.PI/2+1e-6||a<-Math.PI/2-1e-6)a+=Math.PI;return Object.assign(boxOf(d.tp[0],d.tp[1],w,hh,a,-w/2,-hh/2),{s:d.disp,x:d.tp[0],y:d.tp[1],h,lay:d.lay,hd:d.hd,kind:"D",vp:d.vp})});
   const overl=(items,ps)=>{const it=items.slice().sort((a,b)=>a.x0-b.x0);const pr=[];
    for(let a=0;a<it.length;a++){const A=it[a];for(let b=a+1;b<it.length;b++){const B=it[b];if(B.x0>A.x1)break;const ix=Math.min(A.x1,B.x1)-Math.max(A.x0,B.x0),iy=Math.min(A.y1,B.y1)-Math.max(A.y0,B.y0);if(ix<=0||iy<=0)continue;
-     const aA=(A.x1-A.x0)*(A.y1-A.y0),aB=(B.x1-B.x0)*(B.y1-B.y0);if(!aA||!aB||ix*iy/Math.min(aA,aB)<0.25)continue;pr.push([A,B])}}
-   let n=0;pr.forEach(([A,B])=>{const same=A.s===B.s&&Math.abs(A.x-B.x)<A.h*0.2&&Math.abs(A.y-B.y)<A.h*0.2;const k=[A.hd,B.hd].sort().join("~");if(!once("ol"+k))return;
+     const aA=A.ar,aB=B.ar;if(!aA||!aB||polyInter(A.poly,B.poly)/Math.min(aA,aB)<0.25)continue;pr.push([A,B])}}
+   let n=0;pr.forEach(([A,B])=>{if(/^(CL|LC)$/i.test(A.s+B.s))return;const same=A.s===B.s&&Math.abs(A.x-B.x)<A.h*0.2&&Math.abs(A.y-B.y)<A.h*0.2;const k=[A.hd,B.hd].sort().join("~");if(!once("ol"+k))return;
     if(same){if(A.kind==="D"&&B.kind==="D")return;add(s,{cat:"Texto y datos",item:"TD-02",elem:A.kind==="D"?"COTA "+A.s:"TEXTO «"+A.s.slice(0,40)+"»",ubic:loc(A,ps),prob:`${A.kind==="D"?"Cota":"Texto"} «${A.s.slice(0,80)}» duplicado en la misma posición (dos objetos uno encima del otro).`,sol:"Borrar el objeto duplicado.",tipo:"Corregir",prio:"Baja",key:"sm|"+k});return}
     if(++n>25)return;const dA=A.kind==="D",dB=B.kind==="D";const item=dA&&dB?"CT-02":dA||dB?"CT-03":"TD-05";
     add(s,{cat:item.startsWith("CT")?"Cotas":"Texto y datos",item,elem:dA&&dB?"COTAS":dA||dB?"COTA / TEXTO":"TEXTOS",ubic:loc(A,ps),prob:`${dA?"Cota":"Texto"} «${A.s.slice(0,60)}» se sobrepone con ${dB?"cota":"texto"} «${B.s.slice(0,60)}».`,sol:`Desplazar «${(dA&&!dB?B.s:A.s).slice(0,40)}» o la línea de cota para dejar al menos 2 mm impresos de separación.`,tipo:"Corregir",prio:dA||dB?"Media":"Baja",key:"ol|"+k})});
@@ -1164,7 +1174,7 @@ const _rvD=review;review=async function(list){const a=[...list];DXQ=a.filter(f=>
 </script>
 
 <script>
-/* App instalable (PWA) — versión 20261005-2026. Funciona sin conexión y se actualiza sola al abrirla con internet. */
+/* App instalable (PWA) — versión 20261231-1200. Funciona sin conexión y se actualiza sola al abrirla con internet. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
