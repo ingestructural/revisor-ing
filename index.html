@@ -1235,21 +1235,50 @@ function modParse(name,buf){const u=new Uint8Array(buf);const bin=bytesToBin(u);
   const p101=e.g.findIndex(x=>x[0]===101);const g=p101<0?e.g:e.g.slice(0,p101);const txt=g.filter(x=>e.t==="MTEXT"?(x[0]===1||x[0]===3):x[0]===1);if(!txt.length)continue;
   if(e.t!=="MTEXT")txt.length=1;const raw=txt.map(x=>F.dec(L[x[1]])).join("");
   const zona=e.ins?(tim[e.ins.bn]?"timbre":vin[e.ins.bn]?"viñeta":"bloque"):e.real?(e.paper?"papel":"modelo"):tim[e.B]?"timbre":vin[e.B]?"viñeta":"bloque";let cp=null;if(e.ins&&cl[e.ins.bn]){const C=cl[e.ins.bn],D=defs[e.ins.bn];cp=e.ins.n===D.length&&D[e.nn]&&D[e.nn].tag===e.tag?C[e.nn]:C[D.findIndex(d=>d.tag===e.tag)]}
-  const E={t:e.t,h:e.h,zona,raw,idx:txt.map(x=>x[1]),tag:e.tag||"",ins:e.ins||null,k:cp?cp.k:"",lb:cp?cp.lb:"",multi:e.t==="ATTRIB"&&p101>=0,fld:hayF&&g.some(x=>x[0]===102&&/ACAD_XDICTIONARY/.test(L[x[1]]))};
+  const E={t:e.t,h:e.h,zona,raw,idx:txt.map(x=>x[1]),tag:e.tag||"",ins:e.ins||null,k:cp?cp.k:"",fila:cp?cp.fila||0:0,lb:cp?cp.lb:"",multi:e.t==="ATTRIB"&&p101>=0,fld:hayF&&g.some(x=>x[0]===102&&/ACAD_XDICTIONARY/.test(L[x[1]]))};
   E.vis=modVis(raw,e.t==="MTEXT");E.s=E.vis.map(x=>x.c).join("");if(!E.s.trim()&&e.t!=="ATTRIB")continue;
   if(E.multi)F.manual.push({k:"atributo multilínea",s:E.s});else F.ents.push(E)}
- try{const R=dxfAnalyze(dxfRead(td.decode(u)),name);F.sheets=R.sheets.length;R.sheets.forEach(s=>{if(s.nfr===1&&!s.model&&/\d/.test(s.layout)&&!/^(layout|presentaci[oó]n) ?\d*$/i.test(s.layout)){s.cod=s.code;s.lab=s.layout}});F.cod={};R.sheets.forEach(s=>{F.cod[s.lab]=s.cod||s.code||""});R.sheets.forEach(s=>[...s.mt,...s.ptexts].forEach(t=>String(t.hd||"").split("/").forEach((h,k,a)=>{if(a.length>1&&k===0)return;const m=F.lam[h]=F.lam[h]||[];if(!m.includes(s.lab))m.push(s.lab)})))}catch(e){console.error(e)}
+ try{const R=dxfAnalyze(dxfRead(td.decode(u)),name);F.sheets=R.sheets.length;R.sheets.forEach(s=>{if(s.nfr===1&&!s.model&&/\d/.test(s.layout)&&!/^(layout|presentaci[oó]n) ?\d*$/i.test(s.layout)){s.cod=s.code;s.lab=s.layout}});modSueltos(F,R);F.cod={};R.sheets.forEach(s=>{F.cod[s.lab]=s.cod||s.code||""});R.sheets.forEach(s=>[...s.mt,...s.ptexts].forEach(t=>String(t.hd||"").split("/").forEach((h,k,a)=>{if(a.length>1&&k===0)return;const m=F.lam[h]=F.lam[h]||[];if(!m.includes(s.lab))m.push(s.lab)})))}catch(e){console.error(e)}
+ // viñetas sin campo «fecha» propio: vale la última fila llena de la tabla de revisiones
+ const por=new Map();F.ents.forEach(E=>{if(E.ins&&E.zona==="viñeta"){if(!por.has(E.ins))por.set(E.ins,[]);por.get(E.ins).push(E)}});
+ por.forEach(G=>{const u=k=>G.filter(E=>E.k===k&&E.s.trim()).sort((a,b)=>b.fila-a.fila)[0];if(!G.some(E=>E.k==="fecha"&&E.s.trim())){const e=u("fecha (tabla)");if(e)e.k="fecha"}const d=u("descripción (tabla)");if(d)d.ult=true});
  return F}
+/* viñetas hechas con textos sueltos: a cada rótulo (REV., ESCALAS, DIBUJO…) le corresponde el texto que tiene a la derecha o debajo */
+const ROTULOS={"rev":"revisión","revision":"revisión","r e v i s i o n":"revisión","n revision":"revisión","fecha":"fecha","escala":"escala","escalas":"escala","e s c a l a":"escala","dibujo":"dibujó","dib":"dibujó","reviso":"revisó","aprobo":"aprobó","aprob":"aprobó","apr":"aprobó","diseno":"diseñó","dis":"diseñó","calculo":"calculó","solicito":"solicitó","cheq":"revisó","proyecto":"proyecto","contiene":"título","contenido":"título","titulo":"título","propietario":"cliente","cliente":"cliente","mandante":"cliente","numero de plano":"número de plano","n de plano":"número de plano","plano no":"número de plano","plano n":"número de plano","lamina":"hoja","ubic":"ubicación","ubicacion":"ubicación","area":"área","directorio":"directorio","archivo":"archivo","jefe proy":"jefe proyecto","emp ing":"empresa ingeniería","numero de plano empresa":"plano empresa","numero de o t":"O.T.","reemplaza a":"reemplaza a","descripcion":"descripción","desc":"descripción área","proy":"proyecto"};
+function modSueltos(F,R){const by=new Map();F.ents.forEach(E=>{if(!E.tag&&E.h)by.set(E.h,E)});
+ R.sheets.forEach(S=>{const src=S.model?S.mt:S.ptexts;const T=src.map(t=>({t,E:by.get(String(t.hd||"").split("/").pop())})).filter(x=>x.E&&x.E.s.trim()&&Math.abs(Math.sin(x.t.rot))<.05);
+  T.forEach(x=>{const n=modN(x.E.s).replace(/[°º]/g,"").trim();x.r=x.E.s.length<28?ROTULOS[n]||"":""});const L=T.filter(x=>x.r);if(new Set(L.map(x=>x.r)).size<5)return;
+  {const hs=new Set(src.map(t=>String(t.hd||"")));if(F.ents.some(E=>E.ins&&E.zona==="viñeta"&&hs.has(E.h)))return;}
+  const V=T.filter(x=>!x.r&&x.E.s.length<70&&!/^(de|emitido|aprobaciones|n o t a s|notas)$/.test(modN(x.E.s))),op=[];
+  L.forEach(l=>{const h=l.t.h||2;const cab=L.some(q=>q!==l&&Math.abs(q.t.y0-l.t.y0)<.4*h&&(q.r==="fecha"||l.r==="fecha"||L.some(z=>z.r==="fecha"&&Math.abs(z.t.y0-l.t.y0)<.4*h&&Math.abs(z.t.x0-l.t.x0)<40*h))&&/^(fecha|descripción|revisión)$/.test(q.r)&&/^(fecha|descripción|revisión)$/.test(l.r)&&Math.abs(q.t.x0-l.t.x0)<40*h);l.cab=cab;
+   V.forEach(v=>{const dy=(v.t.y0-l.t.y0)/h,dx=(v.t.x0-l.t.x0)/h,ov=v.t.x1>l.t.x0-1.5*h&&v.t.x0<l.t.x1+(cab?6:9)*h;
+    if(cab){if(ov&&dy>1&&dy<90)op.push({l,v,c:1e3+dy,sube:true,dy})}
+    else if(Math.abs(dy)<.7&&v.t.x0>=l.t.x1-.5*h&&dx<13)op.push({l,v,c:dx*.35});
+    else if(ov&&dy<-1&&dy>-4.2)op.push({l,v,c:-dy+Math.abs(dx)*.3})})});
+  op.sort((a,b)=>a.c-b.c);const uv=new Set(),ul=new Set(),set=(o,k)=>{const E=o.v.E;uv.add(o.v);E.zona="viñeta";E.k=k;E.lb=E.lb||o.l.E.s.replace(/[:.]+$/,"").trim()+(o.l.cab?" (tabla)":"");E.suelto=true};
+  // en la tabla, cada valor va con la columna cuyo encabezado le queda más cerca
+  const cx=t=>(t.x0+t.x1)/2,mj=new Map();op.filter(o=>o.sube).forEach(o=>{const d=Math.abs(cx(o.l.t)-cx(o.v.t)),p=mj.get(o.v);if(!p||d<p.d)mj.set(o.v,{o,d})});const cab=[...mj.values()].map(x=>x.o);op.filter(o=>!o.sube).forEach(o=>{if(uv.has(o.v)||ul.has(o.l))return;ul.add(o.l);set(o,o.l.r)});
+  // tabla de revisiones: la fila más alejada del encabezado es la vigente
+  L.filter(l=>l.cab).forEach(l=>{const q=cab.filter(o=>o.l===l&&!uv.has(o.v)).sort((a,b)=>a.dy-b.dy);let p=0;const fil=[];for(const o of q){if(fil.length&&o.dy-p>6.5)break;if(!fil.length&&o.dy>5)break;fil.push(o);p=o.dy}
+   fil.forEach((o,i)=>{const u=i===fil.length-1;set(o,l.r==="fecha"?(u?"fecha":"fecha (tabla)"):l.r+" (tabla)");if(u&&l.r==="descripción")o.v.E.ult=true})})})}
 /* qué es cada atributo: por su mensaje y, si no tiene, por su nombre. Hay viñetas con nombres repetidos («XXXX», «00-00-0000»): se distinguen por orden y posición */
-function modClas(D,timbre){const R=D.map(d=>{const base=d.pr&&/[a-z]/i.test(d.pr)?d.pr:d.tag,n=nkey(base).replace(/[_.\-?:;]+/g," ").replace(/ +/g," ").trim();const f=/\bfecha\b|^date\b/.test(n);let k="";
-  if(timbre)k=f?"fecha":/^rev|revision/.test(n)?"revisión":/emitid|para|emision/.test(n)?"emitido para":"";
-  else if(f)k=/dibuj/.test(n)?"fecha dibujó":/solicit/.test(n)?"fecha solicitó":/aprob/.test(n)?"fecha aprobó":/calcul|proyect/.test(n)?"fecha calculó":/rev/.test(n)?"?":"fecha";
-  else if(/solicit/.test(n))k="solicitó";else if(/dibuj/.test(n))k="dibujó";else if(/revisad/.test(n))k="revisó";else if(/^reviso\b|revisor/.test(n))k="reviso?";
-  else if(/^(letra |numero |n[°º]? )?(de )?rev(ision)?( (n|nro|numero|no|actual))?[°º]?$/.test(n)||/^letra (de )?rev/.test(n))k="revisión";else if(/^rev(ision)?\b/.test(n))k="revisión (tabla)";
-  else if(/aprob/.test(n))k="aprobó";else if(/calcul/.test(n))k="calculó";else if(/^esc(ala)?s?\b|scale/.test(n))k="escala";else if(/cliente|mandante|propietario/.test(n))k="cliente";
-  else if(/^hojas?\b/.test(n))k="hoja";else if(/^(numero |n[°º]? |cod(igo)? )?(de |del )?(plano|lamina)\b|^codigo\b/.test(n))k="número de plano";else if(/titulo|identificaci|contenido|descripci/.test(n))k="título";
-  else if(/ubicacion|direccion|comuna/.test(n))k="ubicación";else if(/proyecto|^obra\b/.test(n))k="proyecto";else if(/^planta\b/.test(n))k="planta";else if(/^api\b/.test(n))k="api";else if(/referencia/.test(n))k="referencia";
-  return{k,lb:base.replace(/[_:?]+/g," ").trim()}});
+const modN=x=>nkey(x).replace(/[_.\-?:;\/]+/g," ").replace(/ +/g," ").trim();
+function modCual(n){const f=/\bfech?a?\b|^date\b/.test(n);let m;
+ if((m=n.match(/^r ?(\d+) (rev|fecha|desc)/))||(m=n.match(/^tabla rev\w* fila (\d+) (rev|fecha|desc)/)))return{k:{rev:"revisión (tabla)",fecha:"fecha (tabla)",desc:"descripción (tabla)"}[m[2]],fila:+m[1]};
+ if((m=n.match(/^(r|rev|fech?a?|descripcion|desc|emit para|emitido para) ?(\d+)$/)))return{k:m[1][0]==="r"?"revisión (tabla)":m[1][0]==="f"?"fecha (tabla)":"descripción (tabla)",fila:+m[2]};
+ if(/^r ?\d+ |^tabla rev|^revisiones ?\b|^(d|vb|vb c|emision|aprobo|dis|apr) ?\d+$|cliente reviso|rev cliente/.test(n))return{k:""};
+ if(f)return{k:/dibuj|\bdib\b/.test(n)?"fecha dibujó":/solicit/.test(n)?"fecha solicitó":/aprob|\bapr\b/.test(n)?"fecha aprobó":/calcul|proy|disen/.test(n)?"fecha calculó":/cheq/.test(n)?"fecha revisó":/rev/.test(n)?"?":"fecha"};
+ const k=/solicit/.test(n)?"solicitó":/dibuj|^dib$/.test(n)?"dibujó":/^disen/.test(n)?"diseñó":/revisad|persona que revis/.test(n)?"revisó":/^reviso\b|revisor/.test(n)?"reviso?":/^cheq/.test(n)?"revisó":
+  /^(letra |numero |n[°º]? )?(de )?rev(ision)?( (n|nro|numero|no|actual|vigente))?[°º]?$/.test(n)||/^letra (de )?rev/.test(n)?"revisión":/^rev(ision)?\b/.test(n)?"":
+  /aprob|^apr$|^jefe/.test(n)?"aprobó":/calcul|^calc$/.test(n)?"calculó":/^esc(ala)?s?\b|scale/.test(n)?"escala":/cliente|mandante|propietario/.test(n)?"cliente":/^hojas?\b|total de laminas|^laminas$/.test(n)?"hoja":
+  /^lamina\b/.test(n)?"lamina?":/^(numero |num |n[°º]? |cod(igo)? )?(de |del )?plano\b(?!.*empresa)|^codigo\b/.test(n)?"número de plano":/titulo|identificaci|conten|contiene|^descripcion$|^\d linea/.test(n)?"título":/ubicacion|direccion|comuna|^ubic$/.test(n)?"ubicación":
+  /proyecto|^obra\b/.test(n)?"proyecto":/^planta\b/.test(n)?"planta":/^api\b/.test(n)?"api":/referencia/.test(n)?"referencia":/^area\b/.test(n)?"área":"";
+ return{k}}
+function modClas(D,timbre){const R=D.map(d=>{const tn=modN(d.tag),pn=d.pr&&/[a-z]/i.test(d.pr)?modN(d.pr):"",base=pn&&(d.pr.length<=30||!/^[A-Za-zÁÉÍÓÚÑ]{3,}/.test(d.tag))?d.pr:d.tag;let q={k:""};
+  if(timbre){const n=pn||tn;q.k=/\bfecha\b/.test(n)?"fecha":/^rev|revision/.test(n)?"revisión":/emitid|para|emision/.test(n)?"emitido para":""}
+  else{q=/[a-z]{3}/.test(tn)&&!/^x+$/.test(tn)||/^(r|d|rev|dib|apr) ?\d*$/.test(tn)?modCual(tn):q;if(!q.k&&pn&&!/^r ?\d|^(d|vb|vb c) ?\d/.test(tn))q=modCual(pn)}
+  return{k:q.k,fila:q.fila||0,lb:base.replace(/[_:?]+/g," ").replace(/ +/g," ").trim()}});
+ const pl=R.some(x=>x.k==="número de plano");R.forEach(x=>{if(x.k==="lamina?")x.k=pl?"hoja":"número de plano"});
  const rv=D.filter((d,i)=>R[i].k==="revisión")[0],q=R.map((x,i)=>x.k==="?"?i:-1).filter(i=>i>=0);
  if(q.length){let best=-1;if(!R.some(x=>x.k==="fecha")){best=q[0];if(rv)q.forEach(i=>{const e=j=>Math.hypot(D[j].x-rv.x,D[j].y-rv.y);if(e(i)<e(best))best=i})}q.forEach(i=>R[i].k=i===best?"fecha":R.some(x=>x.k==="revisó"||x.k==="reviso?")&&q.length>1||best<0?"fecha revisó":"fecha")}
  const hay=R.some(x=>x.k==="revisó");R.forEach(x=>{if(x.k==="reviso?")x.k=hay?"iniciales revisión":"revisó"});return R}
@@ -1289,8 +1318,8 @@ function modFecha(nu,old){const n=nkey(nu);let d,m,y,x;if(/^(la )?(fecha )?(de )
 /* campos de la viñeta: cómo se dicen → cómo se llaman en el bloque */
 const CAMPOS=[["fecha dibujó","fecha (?:de |del )?(?:dibujo|dibujado)"],["fecha solicitó","fecha (?:de )?(?:solicitud|solicito)"],["fecha aprobó","fecha (?:de )?(?:aprobacion|aprobo)"],["fecha revisó","fecha (?:de )?(?:reviso|revisado)"],["fecha calculó","fecha (?:de )?calculo"],
  ["fecha","fechas?(?: de (?:la )?(?:revision|emision|emitido))?"],["iniciales revisión","iniciales(?: de (?:la )?revision)?"],["revisión","(?:(?:el |la )?(?:numero|letra) de (?:la )?)?(?:revision(?:es)?|rev)"],["emitido para","emitido para|emitido|emision"],["escala","escalas?"],
- ["cliente","(?:nombre del )?(?:cliente|mandante)"],["título","titulo(?: del plano| de la lamina)?|contenido|nombre del plano"],["número de plano","(?:numero|codigo) (?:de la |de |del )?(?:lamina|plano)"],["proyecto","(?:nombre del )?proyecto"],
- ["dibujó","dibujo|dibujante|dibujado por"],["revisó","reviso|revisor|revisado por"],["aprobó","aprobo|aprobado por"],["calculó","calculo|calculista|calculado por"],["solicitó","solicito|solicitado por"],["ubicación","ubicacion|direccion|comuna"],["planta","planta"],["api","api"]];
+ ["cliente","(?:nombre del )?(?:cliente|mandante|propietario)"],["título","titulo(?: del plano| de la lamina)?|contenido|nombre del plano"],["número de plano","(?:numero|codigo) (?:de la |de |del )?(?:lamina|plano)"],["proyecto","(?:nombre del )?proyecto"],
+ ["dibujó","dibujo|dibujante|dibujado por"],["revisó","reviso|revisor|revisado por"],["aprobó","aprobo|aprobado por"],["calculó","calculo|calculista|calculado por"],["diseñó","diseno|disenado por|disenador"],["área","area"],["solicitó","solicito|solicitado por"],["ubicación","ubicacion|direccion|comuna"],["planta","planta"],["api","api"]];
 const CAMPO_RE=CAMPOS.map(c=>c[1]).join("|");
 const campoDe=s=>{const n=nkey(s).replace(/^(?:el |la |los |las )?(?:campo |nuev[oa] )?/,"").replace(/ (?:actual|nuev[oa])$/,"");return CAMPOS.find(c=>new RegExp("^(?:"+c[1]+")$").test(n))||null};
 const LUGAR_T="(?:(?:timbres?|sellos?|logos?|recuadros?)(?: (?:de |del )?(?:timbres?|sellos?|logos?))?)(?: (?:de |del |que dice |donde dice )?emitido para)?",LUGAR_V="(?:vinetas?|cajetin(?:es)?|rotulos?)";
@@ -1362,22 +1391,22 @@ function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
 const lamOK=(E,F,L)=>!L.length||(F.lam[E.h]||[]).flatMap(x=>[x,(F.cod||{})[x]||""]).concat(F.sheets<=1?[F.name.replace(/\.(dxf|dwg)$/i,"")]:[]).some(x=>{const n=nkey(x),k=n.replace(/[^a-z0-9]/g,""),de=n.match(/(\d+)\s*(?:de|\/)\s*\d+/),u=de?[de[1]]:n.match(/\d+/g)||[];return L.some(l=>/^\d+$/.test(l)?+u[u.length-1]===+l:k===l||k.endsWith(l)&&/[a-z]/.test(l[0]))});
 const modKey=E=>`${E.zona==="timbre"?"Timbre":"Viñeta"} · ${E.lb||E.tag}`;
 /* si cambia la revisión de la viñeta y el número de plano termina en la anterior (…-E), se ofrece cambiarlo también */
-function modSuf(op){if(op.k!=="campo"||op.campo!=="revisión")return null;const H=[];op.hits.forEach(h=>{if(h.E.zona!=="viñeta"||h.same)return;const o=h.E.s.trim();if(!o)return;h.F.ents.forEach(E=>{if(E.ins!==h.E.ins||E.k!=="número de plano")return;const m=E.s.match(/^(.*[-_ ])([A-Za-z0-9]{1,2})$/);if(m&&nkey(m[2])===nkey(o))H.push({F:h.F,E,lam:h.lam,set:true,on:false,after:m[1]+h.after,same:false})})});
+function modSuf(op){if(op.k!=="campo"||op.campo!=="revisión")return null;const H=[];op.hits.forEach(h=>{if(h.E.zona!=="viñeta"||h.same)return;const o=h.E.s.trim();if(!o)return;h.F.ents.forEach(E=>{if((E.ins!==h.E.ins||(!E.ins&&(h.F.lam[E.h]||[]).join()!==(h.F.lam[h.E.h]||[]).join()))||E.k!=="número de plano")return;const m=E.s.match(/^(.*[-_ ])([A-Za-z0-9]{1,2})$/);if(m&&nkey(m[2])===nkey(o))H.push({F:h.F,E,lam:h.lam,set:true,on:false,after:m[1]+h.after,same:false})})});
  return H.length?{k:"suf",src:"el número de plano termina en la revisión anterior",campo:"número de plano",nota:true,zona:"viñeta",lam:op.lam,hits:H,man:[]}:null}
 function modHits(op){const H=[];
  MOD.files.forEach(F=>{F.ents.forEach(E=>{if(!lamOK(E,F,op.lam))return;const lam=(F.lam[E.h]||[]).join(", ");
-  if(op.k==="dir"){if(!E.tag||modKey(E)!==op.key)return;H.push({F,E,lam,set:true,ex:true,after:/^fecha/.test(E.k)?modFecha(op.to,E.s):op.to});return}
+  if(op.k==="dir"){if(!(E.tag||E.suelto)||modKey(E)!==op.key)return;H.push({F,E,lam,set:true,ex:true,after:/^fecha/.test(E.k)?modFecha(op.to,E.s):op.to});return}
   if(op.k==="campo"){
-   if(E.tag&&(E.zona==="viñeta"||E.zona==="timbre")){if((op.oldF?!/^fecha/.test(E.k)||modFecha(E.s.trim(),"")!==op.oldF:E.k!==op.campo)||(op.zona&&E.zona!==op.zona))return;if(op.old&&nkey(E.s)!==op.old)return;
+   if((E.tag||E.suelto)&&(E.zona==="viñeta"||E.zona==="timbre")){if(op.campo==="emitido para"&&E.k!=="emitido para"){const w=E.s.match(/^(\s*emitid[oa]\s+para\s+)(\S.*?)\s*$/i);if(!w||(op.old&&nkey(w[2])!==op.old)||(op.zona&&E.zona!==op.zona))return;H.push({F,E,lam,set:true,ex:!!E.ult,after:w[1]+modCase(w[2],op.to)});return}if((op.oldF?!/^fecha/.test(E.k)||modFecha(E.s.trim(),"")!==op.oldF:E.k!==op.campo)||(op.zona&&E.zona!==op.zona))return;if(op.old&&nkey(E.s)!==op.old)return;
     H.push({F,E,lam,set:true,ex:true,after:modCase(/[a-záéíóúñ]/.test(E.s)?E.s:"",/^fecha/.test(op.campo)?modFecha(op.to,E.s):op.to)})}
-   else if(!E.tag&&E.zona!=="modelo"){const w=E.s.match(/^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ.° ]{3,25}?)\s*:\s*(\S.*)$/);if(!w||!campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))||campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))[0]!==op.campo)return;if(op.old&&nkey(w[2])!==op.old)return;
+   else if(!E.tag&&!E.suelto&&E.zona!=="modelo"){const w=E.s.match(/^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ.° ]{3,25}?)\s*:\s*(\S.*)$/);if(!w||!campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))||campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))[0]!==op.campo)return;if(op.old&&nkey(w[2])!==op.old)return;
     const a=E.s.lastIndexOf(w[2]);const nu=modCase(w[2],op.campo==="fecha"?modFecha(op.to,w[2].trim()):op.to);H.push({F,E,lam,rg:[[a,a+w[2].trimEnd().length-1]],nu:[nu],ex:true})}}
   else{const rg=modFind(E,op.find);if(!rg.length)return;H.push({F,E,lam,rg,nu:rg.map(([a,b])=>{const o=E.vis.slice(a,b+1).map(x=>x.c).join("");return op.del?"":modCase(o,/^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}$/.test(o)?modFecha(op.to,o):op.to)})})}})});
  let R=H;if(op.zona){const z=R.filter(h=>h.E.zona===op.zona);R=z.length||op.zona==="timbre"?z:R.filter(h=>h.E.zona==="papel")}
  const pn=h=>(h.lam.match(/\d+/)||[1e6])[0]*1;R.sort((a,b)=>MOD.files.indexOf(a.F)-MOD.files.indexOf(b.F)||pn(a)-pn(b)||a.lam.localeCompare(b.lam)||a.E.zona.localeCompare(b.E.zona));
  if(op.k==="campo"&&R.some(h=>h.ex))R.forEach(h=>{h.on=!!h.ex});else R.forEach(h=>{h.on=true});
  R.forEach(h=>{if(!h.set){let s="",p=0;h.rg.forEach(([a,b],k)=>{s+=h.E.vis.slice(p,a).map(x=>x.c).join("")+h.nu[k];p=b+1});h.after=s+h.E.vis.slice(p).map(x=>x.c).join("")}
-  h.same=h.after===h.E.s;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&(h.E.zona==="viñeta"||h.E.zona==="timbre")&&h.E.s.length>1});
+  h.same=h.after===h.E.s;h.tab=/\(tabla\)/.test(h.E.k+h.E.lb)||(h.E.fila>0);if(h.tab&&/\(tabla\)/.test(h.E.k)&&!h.E.ult&&op.k==="campo")h.on=false;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&(h.E.zona==="viñeta"||h.E.zona==="timbre")&&h.E.s.length>1});
  op.man=op.k==="rep"?MOD.files.reduce((a,F)=>a.concat(F.manual.filter(x=>{const V=modVis(x.s,false);return modFind({vis:V},op.find).length}).map(x=>x.k)),[]):[];
  return R}
 function modLocal(c,ctx){const cs=modParseClause(c);if(ctx)cs.forEach(o=>{if(!o.lug)o.zona=ctx.zona;if(!o.lam.length)o.lam=ctx.lam});let man=null;for(const pass of [0,1])for(const op of cs){if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
@@ -1422,7 +1451,7 @@ async function modAdd(list){const fs=[...list];let bad=[];
 function modShowFiles(){const L=MOD.files.map((F,i)=>`✔ ${esc(F.name)} · ${F.sheets||1} lámina${F.sheets>1?"s":""} · ${F.ents.length} textos${F.dwg?" · filtrado a DXF":""}${(F.av||[]).map(x=>`<br>&nbsp;&nbsp;⚠ ${esc(x)}`).join("")}`).concat(MOD.pdfs.map(p=>`· ${esc(p)} · PDF, solo referencia para el chat`),(MOD.bad||[]).map(b=>`⚠ ${esc(b)}`));
  if(MOD.pdfs.length&&!MOD.files.length)L.push("⚠ Un PDF no se puede modificar aquí. Agrega el DWG o DXF, o usa «Pedirlo por chat».");
  $("#modList").innerHTML=L.join("<br>");
- const T={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(!E.tag||(E.zona!=="viñeta"&&E.zona!=="timbre"))return;const k=modKey(E),o=T[k]=T[k]||{z:E.zona,v:{}};const s=E.s.trim();o.v[s]=(o.v[s]||0)+1}));
+ const T={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(!(E.tag||E.suelto)||(E.zona!=="viñeta"&&E.zona!=="timbre"))return;const k=modKey(E)+"",o=T[k]=T[k]||{z:E.zona,v:{}};const s=E.s.trim();o.v[s]=(o.v[s]||0)+1}));
  const rows=Object.entries(T).sort((a,b)=>(a[1].z==="timbre"?0:1)-(b[1].z==="timbre"?0:1));$("#modVin").hidden=!rows.length;
  $("#modVinT").innerHTML=rows.length?`<div style="overflow-x:auto"><table class="ct"><tr><th>Campo</th><th>Valor actual (láminas)</th><th>Cambiar todos a</th></tr>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${Object.entries(o.v).slice(0,6).map(([s,n])=>`${esc(s||"(vacío)")} (${n})`).join(" · ")}${Object.keys(o.v).length>6?" · …":""}</td><td><input data-k="${esc(k)}" aria-label="Nuevo valor de ${esc(k)}" style="width:130px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td></tr>`).join("")}</table></div>`:""}
 function modClearRes(){MOD.ops=[];MOD.pend=[];MOD.out=[];MOD.log=[];$("#modRes").hidden=true;$("#modOps").innerHTML="";$("#modOut").textContent="";$("#btnModPdf").hidden=true;fStatus()}
@@ -1436,7 +1465,7 @@ async function modVer(){micStop();const t=$("#modTxt").value.trim();if(!MOD.file
 function modRender(){const H=[];
  MOD.ops.forEach((op,i)=>{const on=op.hits.filter(h=>h.on&&!h.same).length,zs=[...new Set(op.hits.map(h=>h.E.zona))],tit=op.k==="suf"?"Número de plano: ¿cambiar también la revisión del final?":op.k==="campo"||op.k==="dir"?zs.map(z=>{const q=op.hits.filter(h=>h.E.zona===z),u=x=>{const w=[...new Set(q.map(x))];return w.length>3?w.length+" valores":w.map(y=>`«${y||"vacío"}»`).join(", ")};return`${z==="timbre"?"Timbre":z==="viñeta"?"Viñeta":"Texto"} · ${op.k==="dir"?op.campo.replace(/^.*? · /,""):op.campo}: ${u(h=>h.E.s)} → ${u(h=>h.after)}`}).join("   |   "):op.del?`Borrar «${op.find}»`:`«${op.find}» → «${op.hits.length?op.hits[0].nu?.[0]??op.to:op.to}»`;
   H.push(`<div class="mop"><div><b>${esc(tit)}</b> <span class="sub" data-c="${i}">${op.hits.length?`${on} de ${op.hits.length} seleccionados`:"sin cambios automáticos"}</span></div><div class="sub">${esc(op.src)}${op.ia?" · interpretado por Claude: revisar":""}</div>`);
-  if(op.hits.length)H.push(`<details ${op.hits.length<=6||op.k==="suf"?"open":""}><summary>Ver dónde cambia</summary><div class="opts">${op.k==="suf"?'<div class="sub">Sin marcar por defecto: márcalo si el código del plano debe seguir a la revisión.</div>':""}<label><input type="checkbox" data-all="${i}" ${on===op.hits.filter(h=>!h.same).length&&on?"checked":""}> <b>Todos</b></label>${op.hits.map((h,k)=>`<label><input type="checkbox" data-o="${i}" data-h="${k}" ${h.on&&!h.same?"checked":""} ${h.same?"disabled":""}> <span class="chip ver">${esc(h.lam||h.F.name)}</span><span class="chip ver">${esc(h.E.tag?h.E.zona+" · "+(h.E.lb||h.E.tag):h.E.zona)}</span> <s>${esc(h.E.s.slice(0,160)||"(vacío)")}</s> → <b>${esc(h.after.slice(0,160)||"(vacío)")}</b>${h.same?" · ya está así":""}${h.largo?' <span class="chip Media">MÁS LARGO: REVISAR QUE QUEPA</span>':""}${h.E.fld?' <span class="chip Media">PUEDE SER CAMPO AUTOMÁTICO: VERIFICAR EN AUTOCAD</span>':""}</label>`).join("")}</div></details>`);
+  if(op.hits.length)H.push(`<details ${op.hits.length<=6||op.k==="suf"?"open":""}><summary>Ver dónde cambia</summary><div class="opts">${op.k==="suf"?'<div class="sub">Sin marcar por defecto: márcalo si el código del plano debe seguir a la revisión.</div>':""}<label><input type="checkbox" data-all="${i}" ${on===op.hits.filter(h=>!h.same).length&&on?"checked":""}> <b>Todos</b></label>${op.hits.map((h,k)=>`<label><input type="checkbox" data-o="${i}" data-h="${k}" ${h.on&&!h.same?"checked":""} ${h.same?"disabled":""}> <span class="chip ver">${esc(h.lam||h.F.name)}</span><span class="chip ver">${esc(h.E.tag||h.E.suelto?h.E.zona+" · "+(h.E.lb||h.E.tag):h.E.zona)}</span> <s>${esc(h.E.s.slice(0,160)||"(vacío)")}</s> → <b>${esc(h.after.slice(0,160)||"(vacío)")}</b>${h.same?" · ya está así":""}${h.largo?' <span class="chip Media">MÁS LARGO: REVISAR QUE QUEPA</span>':""}${h.tab?' <span class="chip Media">TABLA DE REVISIONES: REEMPLAZA ESTA FILA, NO AGREGA UNA NUEVA</span>':""}${h.E.fld?' <span class="chip Media">PUEDE SER CAMPO AUTOMÁTICO: VERIFICAR EN AUTOCAD</span>':""}</label>`).join("")}</div></details>`);
   if(op.man&&op.man.length){const c={};op.man.forEach(x=>c[x]=(c[x]||0)+1);H.push(`<div class="engine off" style="margin-top:6px">También aparece en ${Object.entries(c).map(([k,n])=>`${n} ${k}${n>1?(k==="directriz"?"":"s"):""}`.replace(/(\d+) directriz$/,(m,x)=>x>1?x+" directrices":m)).join(", ")}: la app no los modifica; cámbialos en AutoCAD o pídelo por chat.</div>`)}
   H.push("</div>")});
  if(MOD.pend.length)H.push(`<div class="mop"><b>No se pudo aplicar</b><ul>${MOD.pend.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><div class="sub">No encontré ese texto o campo en el plano, o no es un cambio de texto. Dilo como «donde dice … poner …», con el texto tal como aparece, o usa «Pedirlo por chat».</div></div>`);
@@ -1454,7 +1483,7 @@ function modBuild(){const out=[],log=[];let over=0;
    if(!mt)L[E.idx[0]]=F.enc(raw)+cr;
    else{const ch=[];let p=0;const cs=raw.match(/\\U\+[0-9A-Fa-f]{4}|%%[cdp%]|%%\d{3}|\\[A-Za-z][^;\\]{0,60};|\\.|[^]/gu)||[];while(cs.length-p>250){ch.push(cs.slice(p,p+250).join(""));p+=250}const last=cs.slice(p).join("");const first=E.idx[0]-1;
     E.idx.forEach(x=>{L[x-1]=null;L[x]=null});L[first]=ch.map(c=>"  3"+cr+"\n"+F.enc(c)+cr+"\n").join("")+"  1"+cr+"\n"+F.enc(last)+cr}
-   const s=modVis(raw,mt).map(x=>x.c).join("");exp.set(E.h+"|"+E.t,s);log.push({f:F.name,lam:(F.lam[E.h]||[]).join(", "),z:E.tag?E.zona+" · "+(E.lb||E.tag):E.zona,h:E.h,raw0:E.raw,raw1:raw,a:E.s,b:s})});
+   const s=modVis(raw,mt).map(x=>x.c).join("");exp.set(E.h+"|"+E.t,s);log.push({f:F.name,lam:(F.lam[E.h]||[]).join(", "),z:E.tag||E.suelto?E.zona+" · "+(E.lb||E.tag):E.zona,h:E.h,raw0:E.raw,raw1:raw,a:E.s,b:s})});
   const bytes=binToBytes(L.filter(x=>x!==null).join("\n"));const G=modParse(F.name,bytes.buffer);
   const m=new Map(G.ents.map(E=>[E.h+"|"+E.t,E.s]));let mal=0;exp.forEach((s,h)=>{if((m.get(h)??"")!==s)mal++});
   if(G.ents.length+G.manual.length<F.ents.length+F.manual.length-[...exp.values()].filter(x=>!x.trim()).length)throw new Error(F.name+": el archivo resultante perdió textos; no se generó");
@@ -1547,7 +1576,7 @@ fStatus();
 </script>
 
 <script>
-/* App instalable (PWA) — versión 20261231-1530. Funciona sin conexión y se actualiza sola al abrirla con internet. */
+/* App instalable (PWA) — versión 20261231-1600. Funciona sin conexión y se actualiza sola al abrirla con internet. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
