@@ -1324,7 +1324,25 @@ const CAMPO_RE=CAMPOS.map(c=>c[1]).join("|");
 const campoDe=s=>{const n=nkey(s).replace(/^(?:el |la |los |las )?(?:campo |nuev[oa] )?/,"").replace(/ (?:actual|nuev[oa])$/,"");return CAMPOS.find(c=>new RegExp("^(?:"+c[1]+")$").test(n))||null};
 const LUGAR_T="(?:(?:timbres?|sellos?|logos?|recuadros?)(?: (?:de |del )?(?:timbres?|sellos?|logos?))?)(?: (?:de |del |que dice |donde dice )?emitido para)?",LUGAR_V="(?:vinetas?|cajetin(?:es)?|rotulos?)";
 /* arreglos típicos del dictado: «red cero» = rev 0, «10 del 6 del 26» = 10-6-26 */
-function modNorm(t){return t.replace(/\b(\d{1,2})\s+del?\s+(\d{1,2})\s+del?\s+(\d{4}|\d{2})\b/gi,"$1-$2-$3").replace(/\b(?:red|ref|rep|reb|rec|reff?|rev\.?)\s+(?=(?:cero|uno|dos|tres|be|ce|efe|ge|\d{1,2}|[a-z])(?:[\s,.;]|$))/gi,"revisión ")}
+function modNorm(t){
+ t=t.replace(/[,\s]*\b(?:por favor|porfa(?:vor)?|gracias|si puedes|si se puede)\b/gi,"").replace(/\b(?:en vez de|en lugar de)\s+(?:que\s+)?(?:diga\s+|dice\s+)?(?=\S+(?:\s+\S+){0,7}?\s+(?:pon\S*|que\s+diga|que\s+sea|va|coloc\S*|escrib\S*|debe)\s)/gi,"donde dice ").replace(/\s+(?:en vez de|en lugar de)\s+(?:(?:la|el|una?)\s+)?(?:letra\s+|revisi[oó]n\s+)?\S+(?=\s*(?:$|[,.;]))/gi,"").replace(/\bemitid([oa])s\b/gi,"emitid$1").replace(/\b([a-z])\s+(?:grande|chica|may[uú]scula|min[uú]scula|sola)\b/gi,"$1");
+ const VC="(?:cero|uno|dos|tres|be|ce|de|efe|ge|\\d{1,2}|[a-z])",rx=(a,b)=>{t=t.replace(new RegExp(a,"gi"),b)};
+ rx("\\bemitido\\s+para\\s+que\\s+(?:ahora\\s+)?(?:sea|diga|quede)\\s+","emitido para ");
+ rx("\\b(timbre|sello|logo)\\s+(?:tiene\\s+que|debe|deber[ií]a|ahora)\\s+(?:decir|ser|quedar(?:\\s+en)?|dice)\\s+","$1 que diga ");
+ rx("\\b(?:actuali\\S+|modifi\\S+|cambi\\S+|corri\\S+|corregir)\\s+(?:(?:la|el|las|los)\\s+)?(vi[ñn]etas?|timbres?|sellos?|cajet[ií]n)[,:]?\\s+(?=revisi|fecha|emitid|escala|dibuj|aprob|solicit)","en el $1 ");
+ rx("^\\s*((?:la\\s+)?(?:letra\\s+)?[a-z]\\s+(?:a|por)\\s+"+VC+")\\s*$","cambia $1");
+ rx("\\bnuev[oa]s?\\s+(?=revisi|fecha|letra|escala|t[ií]tulo)","");rx("\\b(revisi[oó]n|fecha|letra|escala)\\s+nuev[oa]\\b","$1");
+ rx("\\b(?:el\\s+|la\\s+)?(?:nombre\\s+de(?:l|\\s+la)?\\s+)?(?:(?:el\\s+|la\\s+)?que|quien|(?:la\\s+)?persona\\s+que)\\s+(?=(?:dibuj|revis|solicit|aprob|calcul|dise[ñn])[oó](?:\\s|$))","");
+ rx("\\b(revisi[oó]n|letra)\\s+(?:que|la\\s+que)\\s+(?:dice|es|tiene|muestra|aparece(?:\\s+como)?)\\s+(?:una?\\s+)?(?:la\\s+)?("+VC+")(?=\\s)","$1 $2");
+ rx("\\b(?:quit\\S*|sac\\S*|borr\\S*|elimin\\S*)\\s+((?:(?!\\by\\b|,).){1,60}?)[,\\s]+(?:y\\s+)?(?:luego\\s+)?(?:pon\\S*|coloc\\S*|escrib\\S*|d[eé]ja\\S*)\\s+(?:en\\s+su\\s+lugar\\s+)?","cambia $1 por ");
+ rx("\\s+y\\s+(?:tambi[eé]n\\s+)?(?=la\\s+(?:letra\\s+)?[a-z]\\s+(?:a|por)\\s)","; cambia ");rx("\\s+y\\s+(?:tambi[eé]n\\s+)?(?=la\\s+(?:letra|revisi[oó]n)\\s+(?:del?|que\\s+est[aá])\\s)","; ");
+ rx("\\bemit(?:e|ir|e?mos|an|ase|elos)\\s+(?:todos\\s+)?(?:(?:los|el|las|la)\\s+)?(?:planos?|l[aá]minas?)?\\s*para\\b","emitido para");rx("(emitid[oa]\\s+para\\s+[^\\s,;]+)\\s+en\\s+(?=revisi[oó]n\\s+"+VC+"(?:\\s|$))","$1, ");
+ const no=/^(?:la|el|las|los|de|del|por|para|a|al|en|y|e|una?|nueva|esta|letra|n[uú]mero|dice|diga|decir|que|sea|es|son|est[aá]|vez|lugar|logo|timbre|sello|texto|palabra|ahora|con|como|deja\S*|queda\S*|quede\S*|pasa\S*|sac\S*|quiero|necesito|cambi\S*|modifi\S*|actuali\S*|corri\S*|pon\S*|reempla\S*|sustitu\S*|revisi[oó]n|viñeta|vineta|donde)$/i;
+ // cada campo nombrado después de un valor empieza una instrucción nueva
+ t=t.replace(/([^\s,;]+)\s+(?=emitid[oa]\s+para\b)/gi,(m,p)=>no.test(p)?m:p+", ").replace(/([^\s,;]+)\s+(?=(?:la|el)\s+(?:fecha|revisi[oó]n|escala|t[ií]tulo)\s+(?:a|al|es|por|sea|de\s+hoy|cero|\d)\b)/gi,(m,p)=>no.test(p)?m:p+", ").replace(/([^\s,;]+)\s+(?=(?:fecha|revisi[oó]n)\s+(?:hoy|de\s+hoy|cero|0|\d{1,2}\s+de)\b)/gi,(m,p)=>no.test(p)?m:p+", ");
+ return t.replace(/\b(\d{1,2})\s+del?\s+(\d{1,2})\s+del?\s+(\d{4}|\d{2})\b/gi,"$1-$2-$3").replace(/\b(?:red|ref|rep|reb|rec|reff?|rev\.?)\s+(?=(?:cero|uno|dos|tres|be|ce|efe|ge|\d{1,2}|[a-z])(?:[\s,.;]|$))/gi,"revisión ")
+ .replace(/\b(?:un|el|al)\s+(cero|0)\b/gi,(m,z)=>/^al/i.test(m)?"a "+z:z).replace(/\b(revisi[oó]n(?:es)?|letras?)(?:\s+de\s+(?:la\s+)?(?:revisi[oó]n|letra))?\s+([a-z0-9])\s+(?:y|e)\s+(?:a\s+)?(?:(?:de\s+)?(?:la\s+)?(?:revisi[oó]n|letra)\s+)?([a-z0-9])(?=\s)/gi,"revisión $2/$3")
+ .replace(/\b(?:ambas|ambos|las dos|los dos|todas las|todos los)\s+(?=(?:fechas|revisiones|letras|vi[ñn]etas|timbres|planos|l[aá]minas|hojas))/gi,"las ").replace(/\b(?:ambas|ambos)\s+(?=(?:a|por|en)\b)/gi,"").replace(/\brevisiones\b/gi,"revisión").replace(/\bfechas\b/gi,"fecha").replace(/\bcambio\s+(?=(?:la|el|las|los)\b)/gi,"cambia ")}
 /* separa el dictado en instrucciones */
 function modClauses(t){const V="(?:cambi|re?empla[zc]|modifi(?:c|qu)|actuali[zc]|borr|elimin|quit|agreg|agregu|desplaz|traslad|insert|alarg|alargu|acort)(?:a|e|as|es|an|en|ar|ame|ale|ales|arle|arles|alo|ala|alos|alas|elo|ela|elos|elas|amos|emos)|sustitu(?:ye|ir|ya|yan|yes)|corrig(?:e|eme|a|as|en)|corregir|anad(?:e|ir|a)|muev(?:e|a|es|as)|mover|gir(?:a|ar|e)";
  const out=[];for(let ln of modNorm(t).split(/[\n;]+/)){ln=ln.replace(/\s+(?:y )?con (?:la )?(?:nueva )?fecha(?: del?)?\s+/gi,", la fecha ").replace(/\s+(?:y )?con (?:la )?revisi[oó]n\s+/gi,", la revisión ").replace(/([^\s,]+)\s+(revisi[oó]n|fecha)(?=\s+(?:[a-z]|\d{1,2}|cero|uno|dos|tres|be|ce|de|efe|ge)\b(?!\s+por\b))/gi,(m,p,c)=>/^(?:la|el|las|los|de|del|por|para|a|en|y|e|una|nueva|esta|letra|n[uú]mero|dice|diga|cambi\S*|modifi\S*|actuali\S*|corri\S*|pon\S*|reempla\S*|revisi[oó]n)$/i.test(p)?m:`${p}, ${c}`);const seg=[];const n=nstr(ln);const cut=[0];let last=null,m;
@@ -1334,9 +1352,12 @@ function modClauses(t){const V="(?:cambi|re?empla[zc]|modifi(?:c|qu)|actuali[zc]
    if(k==="d"&&last&&/^\s*$/.test(n.slice(last.e,at))){last={k:"d",e:re.lastIndex};continue}
    if((k==="p"||k==="v")&&last&&last.k==="d"){last={k:"p",e:re.lastIndex};continue}
    if(k==="c"&&last&&last.k==="d")continue;
-   if(k==="v"||k==="d"||k==="p"){const pre=n.slice(0,at).match(/(?:(?:y )?(?:en|del|al) ?(?:la|las|el|los)? ?(?:vinetas?|cajetin(?:es)?|rotulos?|(?:timbres?|sellos?|logos?)(?: (?:de )?emitido para)?|(?:laminas?|planos?|hojas?) [a-z]{0,4}[- ]?\d+[a-z]?)[, ]*)+$/);if(pre)at-=pre[0].length}
+   if(k==="v"&&/l[ao]s?$/.test(m[1])){const w=n.slice(cut[cut.length-1],at).trim();if(w.length>3&&!new RegExp(`\\b(?:${V})\\b`).test(w)&&!/^(?:okay|ok|bueno|ahora|en )/.test(w)){last={k,e:re.lastIndex};continue}}
+   if(k==="v"||k==="d"||k==="p"){const pre=n.slice(0,at).match(/(?:(?:y )?(?:en|del|al) ?(?:la|las|el|los)? ?(?:vinetas?|cajetin(?:es)?|rotulos?|(?:timbres?|sellos?|logos?)(?: (?:de )?emitido para)?|(?:laminas?|planos?|hojas?) [a-z]{0,4}[- ]?\d+[a-z]?|(?:dentro del?|en el|al interior del?) (?:el )?triangulo)[, ]*)+$/);if(pre)at-=pre[0].length}
    if(at>cut[cut.length-1])cut.push(at);last={k,e:re.lastIndex};if(cut[cut.length-1]===at)seg[cut.length-1]=k}
-  cut.forEach((a,i)=>{const s=ln.slice(a,cut[i+1]).replace(/^[\s,.]+/,"").replace(/^y /i,"").replace(/(?:[\s,.]+(?:y|e|adem[aá]s|tambi[eé]n|luego|despu[eé]s))*[\s,]*$/i,"").replace(/([^\s.]{2,})\.$/,"$1").trim();if(s.length>2&&!/^(?:(?:quiero|necesito|quisiera|por favor|hay que|puedes|debes|ahora|bueno|ya|ok|okay|okey|listo|oye|claude|me|que|lo|entonces|y|tienes|en|el|la|los|las|este|estos|todos|planos?|l[aá]minas?|archivo)[\s,]*)+$/i.test(s)&&!/^cambi\w* (?:en )?(?:todos? |todas )?(?:(?:los|las|el|la) )?(?:planos?|laminas?|vinetas?|timbres?)\b(?!.* (?:por|a) )/.test(nstr(s)))out.push({s,c:seg[i]==="c"})})}
+  cut.forEach((a,i)=>{const s=ln.slice(a,cut[i+1]).replace(/^[\s,.]+/,"").replace(/^y /i,"").replace(/(?:(?<!revisi[oó]n|letra|la)[\s,.]+(?:y|e|adem[aá]s|tambi[eé]n|luego|despu[eé]s))*[\s,]*$/i,"").replace(/([^\s.]{2,})\.$/,"$1").trim();if(s.length>2&&!/^(?:(?:quiero|necesito|quisiera|por favor|hay que|puedes|debes|ahora|bueno|ya|ok|okay|okey|listo|oye|claude|me|que|lo|entonces|y|tienes|en|el|la|los|las|este|estos|todos|planos?|l[aá]minas?|archivo)[\s,]*)+$/i.test(s)&&!/^cambi\w* (?:en )?(?:todos? |todas )?(?:(?:los|las|el|la) )?(?:planos?|laminas?|vinetas?|timbres?)\b(?!.* (?:por|a) )/.test(nstr(s)))out.push({s,c:seg[i]==="c"})})}
+ // un lugar dicho solo («en la viñeta», «dentro del triángulo», «en el plano 3») vale para lo que sigue
+ for(let i=0;i<out.length-1;i++){const n=nkey(out[i].s);if(/vineta|cajetin|rotulo|timbre|logo|sello|triangulo|(?:plano|lamina|hoja)s? (?:del? )?\d/.test(n)&&/^(?:(?:y|en|de|del|al|a|la|las|el|los|este|esta|estos|estas|todas?|todos|tanto|como|dentro|adentro|interior|solo|solamente|tambien|que|esta|hay|vinetas?|cajetin|rotulos?|timbres?|logos?|sellos?|planos?|laminas?|hojas?|archivo|triangulo|emitido para|okay|ok|bueno|ahora|quiero|\d+)[ ,]*)+$/.test(n)){out[i+1]={s:out[i].s.replace(/[ ,]+$/,"")+" "+out[i+1].s,c:false};out.splice(i,1);i--}}
  return out}
 function modUnq(s){return s.trim().replace(/^[\s"'«“”:,]+|[\s"'»”“,]+$/g,"").trim()}
 const LETRA={a:"A",efe:"F",hache:"H",be:"B",ve:"V",ce:"C",de:"D",e:"E",ge:"G",cero:"0",uno:"1",dos:"2",tres:"3",cuatro:"4",cinco:"5"};
@@ -1350,14 +1371,20 @@ function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
  const cutRe=(re,fn)=>{const n=nstr(c),m=n.match(re);if(m){if(fn)fn(m);c=(c.slice(0,m.index)+" "+c.slice(m.index+m[0].length)).replace(/\s+/g," ").trim()}};
  cutRe(/,?\s*\b(?:en|de) (?:todas las (?:laminas|hojas)|todos los planos|todo el plano|todo el set|todas partes|todos lados|todos|todas)\b/);
  const dig=x=>{const o=[];x.split(/, y |, | y /).forEach(y=>{const g=y.match(/^(\d+) (?:al?|hasta (?:el|la)) (\d+)$/);if(g)for(let i=+g[1];i<=+g[2]&&i<+g[1]+400;i++)o.push(String(i));else o.push(y.replace(/[- ]/g,""))});return o};
- cutRe(/,?\s*\b(?:solo |solamente )?(?:en|de|del|desde) ?(?:la |las |el |los )?(?:laminas?|planos?|hojas?) ((?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: (?:al?|hasta (?:el|la)) \d+)?(?:(?:, y |, | y )(?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: al? \d+)?)*)\b/,m=>{op.lam=dig(m[1])});
+ cutRe(/,?\s*\b(?:solo |solamente )?(?:en|de|del|desde) ?(?:la |las |el |los )?(?:laminas?|planos?|hojas?) (?:del? |desde (?:el|la) )?((?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: (?:al?|hasta (?:el|la)) \d+)?(?:(?:, y |, | y )(?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: al? \d+)?)*)\b/,m=>{op.lam=dig(m[1])});
  {const n=nstr(c),T=new RegExp(`\\b(?:en|del|de|al) ?(?:el |los |la )?${LUGAR_T}`).test(n),V=new RegExp(`\\b(?:en|del|de|a) ?(?:la |las |el |los )?${LUGAR_V}`).test(n);op.lug=T||V;op.zona=T&&V?"":T?"timbre":V?"viñeta":"";
-  for(let k=0;k<3;k++)cutRe(new RegExp(`,?\\s*\\b(?:tanto |como |y )?(?:solo |solamente |tambien )?(?:en|del|de|al|a) ?(?:la |las |el |los )?(?:${LUGAR_T}|${LUGAR_V})(?= |,|$)`))}
- c=c.replace(/^[\s,.]+/,"");const n=nstr(c);let m;
+  for(let k=0;k<3;k++)cutRe(new RegExp(`,?\\s*\\b(?:tanto |como |y )?(?:solo |solamente |tambien )?(?:en|del|de|al|a) ?(?:la |las |el |los )?(?:${LUGAR_T}|${LUGAR_V})(?= |,|$)`));
+  for(let k=0;k<2;k++)cutRe(/,?\s*\b(?:en|de) (?:el |la |los |las |este |esta |estos |estas )?(?:planos?|laminas?|hojas?|archivos?|dibujos?)(?= |,|$)(?! \d)/)}
+ if(/triangulo/.test(nstr(c))){op.tri=true;op.zona="viñeta";cutRe(/,?\s*\b(?:(?:que|la que) (?:esta|va|hay|aparece|dice) )?(?:(?:adentro|dentro|en|al interior|en el interior) )?(?:de |del )?(?:una? |el |ese |este )?triangulo\b/)}
+ c=c.replace(/^[\s,.]+/,"");let n=nstr(c),m;
  if((m=n.match(/^(?:borr\w+|elimin\w+|quit\w+)\s+(?:el texto |la palabra |la frase |donde dice |donde aparece )?/))){op.k="rep";op.find=modUnq(c.slice(m[0].length));op.to="";op.del=true;return[op]}
- const val1=v=>{const x=nkey(v);return/^(?:(?:la |rev(?:ision)? |letra )*)[a-z0-9]{1,3}$/.test(x)||LETRA[x]};
+ // «la revisión cámbiala a 0» = «cambia la revisión a 0»
+ {const n0=nstr(c),q=n0.match(/^((?:el|la|las|los) .+?),? (?:cambi\w*l[ao]s?|re?empla\w*l[ao]s?|modif\w*l[ao]s?|pon\w*|que sea|debe ser|tiene que ser) (?:a |por |en |con )?/);if(q&&!/^donde/.test(n0))c="cambia "+c.slice(0,q[1].length)+" a "+c.slice(q[0].length)}
+ const val1=v=>{const x=nkey(v).replace(/^(?:(?:la|el|una?|rev|revision|letra|numero) )+/,"");return/^[a-z0-9]{1,3}$/.test(x)||!!LETRA[x]};
  const mk=(k,to,old)=>Object.assign({},op,{k:"campo",campo:k,to:modVal(k,to)},old?{old:nkey(old)}:{});
+ n=nstr(c);
  const verbo=/^(?:(?:cambi|re?emplaz|sustitu|modific|corrig|correg|actualiz|pon)\w*\s+)?/;
+ if(op.tri){const q=modRevLibre(c,true);if(q)return[mk("revisión",q.to,q.old)]}
  // «emitido para revisión por (emitido para) construcción»
  if((m=n.match(new RegExp(verbo.source.replace("^","^")+"(?:el |la )?(?:texto )?(?:que diga )?emitid[oa] para (.+?) (?:por|a) (.+)$")))&&m[1]!=="a"){const b=n.length-m[2].length;return[mk("emitido para",c.slice(b),m[1])]}
  // «el timbre a construcción», «el logo que diga emitido para construcción»
@@ -1374,8 +1401,12 @@ function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
   out.push(Object.assign({},op,{k:"rep",find:F,to:modVal("",t),lit:true}));return out}
  const v=n.match(/^(?:cambi\w+|re?emplaz\w+|sustitu\w+|modific\w+|corrig\w+|corregir|actualiz\w+|pon(?:er|le|ga|gale)?)\s+/);let r=v?c.slice(v[0].length):c;r=r.replace(new RegExp("^(?:a|por) (?=(?:la |el )?(?:"+CAMPO_RE.replace("revision(","revisi[oó]n(")+")\\b)","i"),"");
  const rn=nstr(r);
+  // «la fecha 10-6-26 a la fecha de hoy»: solo donde está esa fecha
+ {const FX="\\d{1,2}[-\\/.]\\d{1,2}[-\\/.]\\d{2,4}|\\d{1,2} de [a-z]+(?: del? \\d{4})?";if((m=rn.match(new RegExp(`^(?:la )?(?:fecha )?(?:de |del |que dice )?(${FX}) (?:a|al|por) (.+)$`)))&&modFecha(m[2],"")!==m[2])return[Object.assign(mk("fecha",r.slice(r.length-m[2].length)),{oldF:modFecha(m[1],"")})]}
+ if(op.zona==="timbre"&&(m=rn.match(/^(?:que (?:diga|sea|quede)|debe decir|dice|va|pon\w*) (.+)$/))){const t=r.slice(r.length-m[1].length);return[mk(val1(t)?"revisión":modFecha(t,"")!==t?"fecha":"emitido para",t)]}
+ if(!v&&(m=rn.match(/^(dibujo|dibujado por|reviso|revisado por|aprobo|aprobado por|solicito|solicitado por|calculo|calculado por|diseno|disenado por) (?!(?:a|por|es|con|de|del) )(.+)$/)))return[mk(campoDe(m[1])[0],r.slice(r.length-m[2].length))];
  // campo: «la fecha a / es / por / debe ser …»
- if((m=rn.match(new RegExp(`^(?:el |la )?(?:campo |nuev[oa] )?(${CAMPO_RE})(?: nuev[oa])?\\s*(?:: ?|,? (?:es |sea |debe ser |debe decir |que diga |que sea |queda en |queda |con |por |a |al |como )+)(.+)$`)))){const cp=campoDe(m[1]),t=r.slice(r.length-m[2].length);const pp=m[2].match(/^(.+?) (?:por|a) (.+)$/);
+ if((m=rn.match(new RegExp(`^(?:el |la |las |los )?(?:campo |nuev[oa] )?(${CAMPO_RE})(?: nuev[oa])?\\s*(?:: ?|,? (?:es |sea |debe ser |debe decir |que diga |que sea |queda en |queda |con |por |a |al |como )+)(.+)$`)))){const cp=campoDe(m[1]),t=r.slice(r.length-m[2].length);const pp=m[2].match(/^(.+?) (?:por|a) (.+)$/);
   if(cp[0]==="revisión"&&pp&&val1(pp[1])&&val1(pp[2]))return[mk("revisión",pp[2].toUpperCase(),pp[1].replace(/^(?:la |rev(?:ision)? |letra )+/,""))];
   if(cp[0]==="revisión"&&!val1(t)&&op.zona!=="viñeta")return[mk("emitido para",t,"revision"),mk("emitido para",t)];return[mk(cp[0],t)]}
  // «revisión 0», «fecha 31 de diciembre de 2026» sin más palabras
@@ -1383,21 +1414,21 @@ function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
  if((m=rn.match(/^(?:que (?:sea|diga|quede) )?emitid[oa] para (.+)$/)))return[mk("emitido para",r.slice(r.length-m[1].length))];
  if(!v)return[];
  const lit=/^(?:el texto|la palabra|la frase|el valor) /.test(rn);const cands=[];
- for(const sep of [" por "," a "," con "]){for(let p=rn.indexOf(sep);p>0;p=rn.indexOf(sep,p+1)){let f=r.slice(0,p).replace(/^(?:el texto|la palabra|la frase|el valor) /i,"");const to=r.slice(p+sep.length);
+ for(const sep of [" por "," a "," con "]){for(let p=rn.indexOf(sep);p>0;p=rn.indexOf(sep,p+1)){let f=r.slice(0,p).replace(/^(?:el texto|la palabra|la frase|el valor|a(?= [A-ZÁÉÍÓÚÑ]\.)) /i,"");const to=r.slice(p+sep.length);
    for(const g of new Set([modUnq(f),modUnq(f.replace(/^(?:el|la|los|las) /i,""))])){const cp=!lit&&campoDe(g);if(cp)cands.push(Object.assign({},op,{k:"campo",campo:cp[0],to:modVal(cp[0],to)}));
     const w=!lit&&nkey(g).match(new RegExp(`^(${CAMPO_RE}) (?:del? |actual )?(.+)$`));if(w){const cw=campoDe(w[1]);if(cw)cands.push(Object.assign({},op,{k:"campo",campo:cw[0],old:w[2],to:modVal(cw[0],modUnq(to).replace(new RegExp("^(?:(?:la|el) )?(?:"+w[1]+") ","i"),"")),low:true}))}
-    cands.push(Object.assign({},op,{k:"rep",find:g,to:modVal("",to)}))}}}
+    if(!lit&&/^(?:letra )?[a-z0-9]$/.test(nkey(g))&&val1(modUnq(to)))cands.push(mk("revisión",to,nkey(g).replace("letra ","")));cands.push(Object.assign({},op,{k:"rep",find:g,to:modVal("",to)}))}}}
  return cands}
 const lamOK=(E,F,L)=>!L.length||(F.lam[E.h]||[]).flatMap(x=>[x,(F.cod||{})[x]||""]).concat(F.sheets<=1?[F.name.replace(/\.(dxf|dwg)$/i,"")]:[]).some(x=>{const n=nkey(x),k=n.replace(/[^a-z0-9]/g,""),de=n.match(/(\d+)\s*(?:de|\/)\s*\d+/),u=de?[de[1]]:n.match(/\d+/g)||[];return L.some(l=>/^\d+$/.test(l)?+u[u.length-1]===+l:k===l||k.endsWith(l)&&/[a-z]/.test(l[0]))});
 const modKey=E=>`${E.zona==="timbre"?"Timbre":"Viñeta"} · ${E.lb||E.tag}`;
 /* si cambia la revisión de la viñeta y el número de plano termina en la anterior (…-E), se ofrece cambiarlo también */
 function modSuf(op){if(op.k!=="campo"||op.campo!=="revisión")return null;const H=[];op.hits.forEach(h=>{if(h.E.zona!=="viñeta"||h.same)return;const o=h.E.s.trim();if(!o)return;h.F.ents.forEach(E=>{if((E.ins!==h.E.ins||(!E.ins&&(h.F.lam[E.h]||[]).join()!==(h.F.lam[h.E.h]||[]).join()))||E.k!=="número de plano")return;const m=E.s.match(/^(.*[-_ ])([A-Za-z0-9]{1,2})$/);if(m&&nkey(m[2])===nkey(o))H.push({F:h.F,E,lam:h.lam,set:true,on:false,after:m[1]+h.after,same:false})})});
  return H.length?{k:"suf",src:"el número de plano termina en la revisión anterior",campo:"número de plano",nota:true,zona:"viñeta",lam:op.lam,hits:H,man:[]}:null}
-function modHits(op){const H=[];
+function modHits(op){const H=[];if(op.k==="campo"&&op.campo==="revisión"&&String(op.to).trim().length>4)return H;if(op.k==="rep"&&!op.del&&nkey(op.find).length<3&&String(op.to).length>12)return H;if(op.k==="campo"&&op.old&&op.old.includes("/"))op.zona="";
  MOD.files.forEach(F=>{F.ents.forEach(E=>{if(!lamOK(E,F,op.lam))return;const lam=(F.lam[E.h]||[]).join(", ");
   if(op.k==="dir"){if(!(E.tag||E.suelto)||modKey(E)!==op.key)return;H.push({F,E,lam,set:true,ex:true,after:/^fecha/.test(E.k)?modFecha(op.to,E.s):op.to});return}
   if(op.k==="campo"){
-   if((E.tag||E.suelto)&&(E.zona==="viñeta"||E.zona==="timbre")){if(op.campo==="emitido para"&&E.k!=="emitido para"){const w=E.s.match(/^(\s*emitid[oa]\s+para\s+)(\S.*?)\s*$/i);if(!w||(op.old&&nkey(w[2])!==op.old)||(op.zona&&E.zona!==op.zona))return;H.push({F,E,lam,set:true,ex:!!E.ult,after:w[1]+modCase(w[2],op.to)});return}if((op.oldF?!/^fecha/.test(E.k)||modFecha(E.s.trim(),"")!==op.oldF:E.k!==op.campo)||(op.zona&&E.zona!==op.zona))return;if(op.old&&nkey(E.s)!==op.old)return;
+   if((E.tag||E.suelto)&&(E.zona==="viñeta"||E.zona==="timbre")){if(op.campo==="emitido para"&&E.k!=="emitido para"){const w=E.s.match(/^(\s*emitid[oa]\s+para\s+)(\S.*?)\s*$/i);if(!w||(op.old&&nkey(w[2])!==op.old)||(op.zona&&E.zona!==op.zona))return;H.push({F,E,lam,set:true,ex:!!E.ult,after:w[1]+modCase(w[2],op.to)});return}if((op.oldF?!/^fecha/.test(E.k)||modFecha(E.s.trim(),"")!==op.oldF:E.k!==op.campo)||(op.zona&&E.zona!==op.zona))return;if(op.old&&!op.old.split("/").includes(nkey(E.s)))return;
     H.push({F,E,lam,set:true,ex:true,after:modCase(/[a-záéíóúñ]/.test(E.s)?E.s:"",/^fecha/.test(op.campo)?modFecha(op.to,E.s):op.to)})}
    else if(!E.tag&&!E.suelto&&E.zona!=="modelo"){const w=E.s.match(/^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ.° ]{3,25}?)\s*:\s*(\S.*)$/);if(!w||!campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))||campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))[0]!==op.campo)return;if(op.old&&nkey(w[2])!==op.old)return;
     const a=E.s.lastIndexOf(w[2]);const nu=modCase(w[2],op.campo==="fecha"?modFecha(op.to,w[2].trim()):op.to);H.push({F,E,lam,rg:[[a,a+w[2].trimEnd().length-1]],nu:[nu],ex:true})}}
@@ -1409,7 +1440,26 @@ function modHits(op){const H=[];
   h.same=h.after===h.E.s;h.tab=/\(tabla\)/.test(h.E.k+h.E.lb)||(h.E.fila>0);if(h.tab&&/\(tabla\)/.test(h.E.k)&&!h.E.ult&&op.k==="campo")h.on=false;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&(h.E.zona==="viñeta"||h.E.zona==="timbre")&&h.E.s.length>1});
  op.man=op.k==="rep"?MOD.files.reduce((a,F)=>a.concat(F.manual.filter(x=>{const V=modVis(x.s,false);return modFind({vis:V},op.find).length}).map(x=>x.k)),[]):[];
  return R}
-function modLocal(c,ctx){const cs=modParseClause(c);if(ctx)cs.forEach(o=>{if(!o.lug)o.zona=ctx.zona;if(!o.lam.length)o.lam=ctx.lam});let man=null;for(const pass of [0,1])for(const op of cs){if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
+/* revisión dicha de cualquier manera: el valor nuevo es el último; los anteriores, si se nombran, filtran */
+function modRevLibre(c,tri){const n=nkey(c);if(!tri&&!/\brev(ision)?\b|\bletra\b/.test(n))return null;const v="cero|uno|dos|tres|cuatro|cinco|be|ce|efe|ge|hache|\\d{1,2}|[a-z]";
+ let t=null;const re=new RegExp(`(?:\\b(?:a|por|sea|en|con|pon\\w*|es|diga|quede)) (?:(?:la|una?|el|que|sea|revision|rev|letra|numero|a|en) )*(${v})(?= |$)`,"g");for(let m;m=re.exec(n);){t={v:m[1],i:m.index};re.lastIndex=m.index+1}
+ if(!t){const m=n.match(new RegExp(`(?:^| )(cero|\\d{1,2})$`));if(m)t={v:m[1],i:m.index}}if(!t)return null;
+ const old=[];const ro=/\b(?:revision|rev|letra|la|de) ([a-z0-9](?:\/[a-z0-9])*)(?= |$)/g;for(let m;m=ro.exec(n.slice(0,t.i));)m[1].split("/").forEach(x=>old.push(x));
+ return{to:(LETRA[t.v]||t.v).toUpperCase(),old:[...new Set(old)].join("/")||undefined}}
+function modLibre(c,ctx){const b=modParseClause(c);const base=Object.assign({src:c,zona:"",lam:[],hits:[]},b[0]?{zona:b[0].zona,lam:b[0].lam,lug:b[0].lug}:{});if(ctx&&!base.lug){base.zona=base.zona||ctx.zona;base.lam=base.lam.length?base.lam:ctx.lam}
+ const n=nkey(c),out=[],q=modRevLibre(c);const add=o=>{o.hits=modHits(o);if(!o.hits.length&&o.zona){o.zona="";o.hits=modHits(o)}if(o.hits.length)out.push(o)};
+ const c1=c.replace(/\s+/g," ").trim(),n1=nstr(c1);let e=null;for(const re=/emitid[oa] para (?:que diga |sea |a |por )?([a-z][a-z ]*?)(?= (?:a|por|con|y|en) |$)/g,_=0;;){const m=re.exec(n1);if(!m)break;e=c1.slice(m.index,m.index+m[0].length)}if(e)add(Object.assign({},base,{k:"campo",campo:"emitido para",to:modVal("emitido para",e)}));
+ else if(q)add(Object.assign({},base,{k:"campo",campo:"revisión",to:q.to,old:q.old,zona:q.old&&q.old.includes("/")?"":base.zona}));
+ if(/\bfecha\b/.test(n)){const m=n.match(/hoy|\d{1,2} de [a-z]+(?: del? \d{4})?|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}/g);if(m)add(Object.assign({},base,{k:"campo",campo:"fecha",to:m[m.length-1]}))}
+ return out}
+function modInterpreta(t){const ops=[],pend=[];let ctx=null;const cl=modClauses(t);
+ for(let i=0;i<cl.length;i++){const q=cl[i];let L=[];const o=modLocal(q.s,q.c?ctx:null);if(o)L=[o];else{L=modLibre(q.s,q.c?ctx:null);
+   // «la fecha de la viñeta y la del timbre a …»: el valor viene en la instrucción siguiente
+   if(!L.length&&cl[i+1]){const m=nkey(q.s).match(new RegExp(`^(?:\\w+ )?(?:el |la |las |los )?(${CAMPO_RE})(?: |$)`));const nx=modLocal(cl[i+1].s,null)||modLibre(cl[i+1].s,null)[0];if(m&&nx&&nx.k==="campo"&&campoDe(m[1])&&campoDe(m[1])[0]===nx.campo){const w=modLocal(q.s+" a "+nx.to,ctx);if(w)L=[Object.assign(w,{src:q.s})]}}
+   if(!L.length&&cl[i+1]){L=modLibre(q.s+" "+cl[i+1].s,ctx);if(L.length)i++}}
+  if(L.length){L.forEach(o=>{ops.push(o);const f=modSuf(o);if(f)ops.push(f)});ctx={zona:L[0].tri?"":L[0].zona,lam:L[0].lam}}else pend.push(q.s)}
+ return{ops,pend}}
+function modLocal(c,ctx){const cs=modParseClause(c);if(ctx)cs.forEach(o=>{if(!o.lug)o.zona=ctx.zona;if(!o.lam.length)o.lam=ctx.lam});let man=null;for(const pass of [0,1])for(const op of cs){if(op.k==="campo"&&op.campo==="emitido para"&&/\b(?:fecha|revision (?:es|a|cero|\d)|cero|hoy)\b/.test(nkey(op.to)))continue;if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
 /* con Claude disponible (clave API o dentro de Claude) interpreta lo que las reglas no entendieron */
 async function modIA(pend){const campos={};const freq={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(E.tag&&(E.zona==="viñeta"||E.zona==="timbre"))(campos[modKey(E)]=campos[modKey(E)]||new Set()).add(E.s);else{const s=E.s.replace(/\s+/g," ").slice(0,120);freq[s]=(freq[s]||0)+1}}));
  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,350).map(x=>x[0]);
@@ -1456,7 +1506,7 @@ function modShowFiles(){const L=MOD.files.map((F,i)=>`✔ ${esc(F.name)} · ${F.
  $("#modVinT").innerHTML=rows.length?`<div style="overflow-x:auto"><table class="ct"><tr><th>Campo</th><th>Valor actual (láminas)</th><th>Cambiar todos a</th></tr>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${Object.entries(o.v).slice(0,6).map(([s,n])=>`${esc(s||"(vacío)")} (${n})`).join(" · ")}${Object.keys(o.v).length>6?" · …":""}</td><td><input data-k="${esc(k)}" aria-label="Nuevo valor de ${esc(k)}" style="width:130px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td></tr>`).join("")}</table></div>`:""}
 function modClearRes(){MOD.ops=[];MOD.pend=[];MOD.out=[];MOD.log=[];$("#modRes").hidden=true;$("#modOps").innerHTML="";$("#modOut").textContent="";$("#btnModPdf").hidden=true;fStatus()}
 async function modVer(){micStop();const t=$("#modTxt").value.trim();if(!MOD.files.length){toast(MOD.pdfs.length?"Agrega el DWG o DXF, o usa «Pedirlo por chat»":"Primero arrastra los planos (DWG o DXF)");return}if(!t&&![...document.querySelectorAll("#modVinT input[data-k]")].some(x=>x.value.trim())){toast("Dicta o escribe la modificación");return}
- modClearRes();let ctx=null;for(const q of modClauses(t)){const op=modLocal(q.s,q.c?ctx:null);if(op){MOD.ops.push(op);ctx={zona:op.zona,lam:op.lam};const f=modSuf(op);if(f)MOD.ops.push(f)}else MOD.pend.push(q.s)}
+ modClearRes();{const r=modInterpreta(t);MOD.ops.push(...r.ops);MOD.pend.push(...r.pend)}
  document.querySelectorAll("#modVinT input[data-k]").forEach(x=>{const v=x.value.trim();if(!v)return;const op={k:"dir",key:x.dataset.k,campo:x.dataset.k,src:`${x.dataset.k}: ${v}`,to:v,zona:"",lam:[]};op.hits=modHits(op);if(op.hits.length){MOD.ops.push(op);const E=op.hits[0].E;if(E.k==="revisión"){const f=modSuf(Object.assign({},op,{k:"campo",campo:"revisión"}));if(f)MOD.ops.push(f)}}});
  if(MOD.pend.length&&engineOn()){$("#modRes").hidden=false;$("#modOps").textContent="Interpretando con Claude…";try{const r=await modIA(MOD.pend);MOD.ops.push(...r.ops);MOD.pend=r.pend}catch(e){console.error(e)}}
  // la misma orden dicha dos veces se muestra una sola vez
@@ -1576,7 +1626,7 @@ fStatus();
 </script>
 
 <script>
-/* App instalable (PWA) — versión 20261231-1600. Funciona sin conexión y se actualiza sola al abrirla con internet. */
+/* App instalable (PWA) — versión 20261231-1730. Funciona sin conexión y se actualiza sola al abrirla con internet. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
