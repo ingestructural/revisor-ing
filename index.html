@@ -145,17 +145,17 @@ table.cuadro tr.g td{background:color-mix(in srgb,var(--logo2) 16%,var(--surface
     </div>
 
     <div class="tab" id="t5" hidden>
-      <div class="stepc"><b>Paso 1 · Planos a modificar</b><span>Arrastra el <b>DWG</b> o el <b>DXF</b>. El DWG se filtra a DXF aquí mismo. Tus originales no se tocan: se entrega una copia modificada en DXF.</span>
+      <div class="stepc"><b>Paso 1 · Planos a modificar</b><span>Arrastra el <b>DWG</b> o el <b>DXF</b>. El DWG se filtra a DXF aquí mismo. La app no toca tus originales: al final eliges aplicar los cambios en tu DWG desde AutoCAD o descargar una copia en DXF.</span>
         <div class="drop small" id="dropMod" tabindex="0" role="button" aria-label="Elegir o arrastrar los planos a modificar"><b>Arrastra aquí los planos</b><span>o haz clic para elegirlos · DWG o DXF para modificar; PDF solo como referencia para el chat</span><input type="file" id="modIn" accept=".dwg,.dxf,.pdf,application/pdf" multiple hidden></div>
         <div id="modList" class="sub"></div>
-        <details id="modVin" hidden><summary>Viñeta detectada: ver campos y valores actuales</summary><div id="modVinT"></div></details></div>
-      <div class="stepc"><b>Paso 2 · Explica las modificaciones</b><span>Presiona el micrófono y habla; el texto queda abajo y lo puedes corregir. Ejemplos: «en la viñeta cambia la fecha a 15 de enero de 2027», «cambia la revisión a B», «donde dice H25 poner G25», «cambia A36 por A270ES en la lámina 3».</span>
+        <details id="modVin" hidden><summary>Viñeta y timbre: ver los valores actuales o cambiarlos a mano</summary><div id="modVinT"></div></details></div>
+      <div class="stepc"><b>Paso 2 · Explica las modificaciones</b><span>Presiona el micrófono y habla; el texto queda abajo y lo puedes corregir. Ejemplos: «cambia la revisión a 0 y la fecha a hoy» (viñeta y timbre), «en el timbre cambia emitido para revisión por construcción», «en la viñeta cambia la revisión a F», «donde dice H25 poner G25», «cambia A36 por A270ES en el plano 3».</span>
         <div class="btns" style="align-items:center"><button class="pri mic" id="btnMic" aria-pressed="false">🎤 Hablar</button><button id="btnModClr">Borrar texto</button><span class="sub" id="micMsg" role="status"></span></div>
         <textarea id="modTxt" rows="5" aria-label="Modificaciones pedidas" placeholder="Aquí aparece lo que dictas. También puedes escribir."></textarea>
         <div class="btns"><button class="pri" id="btnModVer">Ver los cambios</button><button id="btnModChat">Pedirlo por chat ↗</button></div></div>
       <div class="stepc" id="modRes" hidden><b>Paso 3 · Revisa y aplica</b><span>Desmarca lo que no quieras cambiar.</span>
         <div id="modOps"></div>
-        <div class="btns"><button class="pri" id="btnModApl">Aplicar y descargar DXF</button><button id="btnModPdf" hidden>Registro de cambios (PDF)</button><label class="sub"><input type="checkbox" id="modFir" checked> Registro con firma</label><button id="btnModDl" hidden>Descargar DXF otra vez</button></div>
+        <div class="btns"><button class="pri" id="btnModLsp">Aplicar en mi DWG (AutoCAD)</button><button id="btnModApl">Descargar DXF modificado</button><button id="btnModPdf" hidden>Registro de cambios (PDF)</button><label class="sub"><input type="checkbox" id="modFir" checked> Registro con firma</label></div>
         <div class="sub" id="modOut" role="status"></div></div>
     </div>
   </section>
@@ -1209,7 +1209,7 @@ function modParse(name,buf){const u=new Uint8Array(buf);const bin=bytesToBin(u);
  const F={name,utf,cp,L:bin.split("\n"),ents:[],manual:[],lam:{},sheets:0};
  F.dec=s=>{s=s.replace(/\r$/,"");return/[\x80-\xff]/.test(s)?td.decode(binToBytes(s)):s};
  F.enc=s=>{let o="";for(const c of s){const k=c.codePointAt(0);if(k<128)o+=c;else if(utf)o+=bytesToBin(new TextEncoder().encode(c));else if(!cps[cp]&&CP52[c])o+=String.fromCharCode(CP52[c]);else if(k<65536)o+="\\U+"+k.toString(16).toUpperCase().padStart(4,"0")}return o};
- const L=F.L,N=L.length;let i=0,sec="",blk="",ins=null;const used={},paperB={},nest={},attN={},hasDef={},prom={};
+ const L=F.L,N=L.length;let i=0,sec="",blk="",ins=null;const used={},paperB={},nest={},defs={},stat={};
  const all=[];
  while(i+1<N){const c=parseInt(L[i],10);if(c!==0){i+=2;continue}
   const t=L[i+1].trim();let j=i+2;const g=[];while(j+1<N){const cc=parseInt(L[j],10);if(cc===0)break;g.push([cc,j+1]);j+=2}
@@ -1218,26 +1218,41 @@ function modParse(name,buf){const u=new Uint8Array(buf);const bin=bytesToBin(u);
   else if(sec==="BLOCKS"&&t==="BLOCK")blk=val(2).toUpperCase();else if(sec==="BLOCKS"&&t==="ENDBLK")blk="";
   else if((sec==="BLOCKS"&&blk)||sec==="ENTITIES"){const B=sec==="ENTITIES"?"":blk;const paper=/^\*PAPER_SPACE/.test(B)||(!B&&val(67)==="1");const real=!B||/^\*(MODEL|PAPER)_SPACE/.test(B);
    if(t==="INSERT"){const bn=val(2).toUpperCase();ins={bn,paper,real,n:0};used[bn]=1;if(real){if(paper)paperB[bn]=1}else(nest[B]=nest[B]||[]).push(bn)}
-   else if(t==="ATTDEF"){hasDef[B]=1;prom[B+"|"+val(2).toUpperCase()]=val(3);if(parseInt(val(70)||"0",10)&2)all.push({t,g,B,paper,real,h:val(5)})}
-   else if(t==="ATTRIB"){if(ins){attN[ins.bn]=(attN[ins.bn]||0)+(ins.real?1:0);ins.n++}all.push({t,g,B,paper:ins?ins.paper:paper,real,ins,tag:val(2).toUpperCase(),h:val(5)})}
-   else if(t==="TEXT"||t==="MTEXT")all.push({t,g,B,paper,real,h:val(5)});
+   else if(t==="ATTDEF"){const al=+(val(72)||0)||+(val(74)||0);if(!(parseInt(val(70)||"0",10)&2))(defs[B]=defs[B]||[]).push({tag:val(2).toUpperCase(),pr:dxfTxt(val(3)),x:+(al?val(11):val(10))||0,y:+(al?val(21):val(20))||0});if(parseInt(val(70)||"0",10)&2)all.push({t,g,B,paper,real,h:val(5)})}
+   else if(t==="ATTRIB"){let nn=-1;if(ins)nn=ins.n++;all.push({t,g,B,paper:ins?ins.paper:paper,real,ins,tag:val(2).toUpperCase(),nn,h:val(5)})}
+   else if(t==="TEXT"||t==="MTEXT"){if(B&&!real)(stat[B]=stat[B]||[]).push(dxfTxt(val(1)));all.push({t,g,B,paper,real,h:val(5)})}
    else if(!/^\*[DT]/.test(B)){if(t==="DIMENSION"&&val(1)&&val(1)!=="<>")F.manual.push({k:"cota",s:dxfTxt(val(1))});
     else if(t==="MULTILEADER"||t==="MLEADER"){const s=dxfTxt(val(304));if(s)F.manual.push({k:"directriz",s})}
     else if(t==="ACAD_TABLE")g.filter(x=>x[0]===1||x[0]===302).forEach(x=>{const s=dxfTxt(F.dec(L[x[1]]));if(s)F.manual.push({k:"tabla",s})})}}
   i=j}
- const insCount={};all.forEach(e=>{if(e.ins)insCount[e.ins.bn]=Math.max(insCount[e.ins.bn]||0,e.ins.n)});
- const vin={};[...new Set([...Object.keys(used),...Object.keys(paperB)])].forEach(b=>{if(/VI[ÑN]ETA|VINETA|CAJET|R[OÓ]TULO|TITLE|MARCO|FORMATO/i.test(b)||(paperB[b]&&hasDef[b])||(insCount[b]||0)>=4)vin[b]=1});
+ const vin={},tim={},cl={};Object.keys(used).forEach(b=>{const D=defs[b]||[],T=(stat[b]||[]).join(" ");
+  if(D.length&&D.length<=8&&(/TIMBRE|SELLO|EMITIDO/i.test(b)||/\bemitid[oa]\b/.test(nstr(T+" "+D.map(d=>d.pr+" "+d.tag).join(" "))))){tim[b]=1;cl[b]=modClas(D,true);return}
+  const C=modClas(D,false),k=new Set(C.map(x=>x.k));const cla=["revisión","número de plano","escala","dibujó","revisó","aprobó","proyecto","cliente","fecha"].filter(x=>k.has(x)).length;
+  if(/VI[ÑN]ETA|CAJET|R[OÓ]TULO|TITLE|MARCO|FORMATO/i.test(b)&&D.length||cla>=3||(paperB[b]&&cla>=2&&D.length>=3)){vin[b]=1;cl[b]=C}});
  for(let k=0;k<4;k++)Object.keys(vin).forEach(b=>(nest[b]||[]).forEach(x=>vin[x]=1));
  const hayF=/\bACAD_FIELD\b/.test(bin);
  for(const e of all){if(/^\*[DT]/.test(e.B)||(!e.real&&!used[e.B]))continue;
   const p101=e.g.findIndex(x=>x[0]===101);const g=p101<0?e.g:e.g.slice(0,p101);const txt=g.filter(x=>e.t==="MTEXT"?(x[0]===1||x[0]===3):x[0]===1);if(!txt.length)continue;
   if(e.t!=="MTEXT")txt.length=1;const raw=txt.map(x=>F.dec(L[x[1]])).join("");
-  const zona=e.ins?(vin[e.ins.bn]?"viñeta":"bloque"):e.real?(e.paper?"papel":"modelo"):vin[e.B]?"viñeta":"bloque";
-  const E={t:e.t,h:e.h,zona,raw,idx:txt.map(x=>x[1]),tag:e.tag||"",pr:e.ins?prom[e.ins.bn+"|"+e.tag]||"":"",multi:e.t==="ATTRIB"&&p101>=0,fld:hayF&&g.some(x=>x[0]===102&&/ACAD_XDICTIONARY/.test(L[x[1]]))};
+  const zona=e.ins?(tim[e.ins.bn]?"timbre":vin[e.ins.bn]?"viñeta":"bloque"):e.real?(e.paper?"papel":"modelo"):tim[e.B]?"timbre":vin[e.B]?"viñeta":"bloque";let cp=null;if(e.ins&&cl[e.ins.bn]){const C=cl[e.ins.bn],D=defs[e.ins.bn];cp=e.ins.n===D.length&&D[e.nn]&&D[e.nn].tag===e.tag?C[e.nn]:C[D.findIndex(d=>d.tag===e.tag)]}
+  const E={t:e.t,h:e.h,zona,raw,idx:txt.map(x=>x[1]),tag:e.tag||"",ins:e.ins||null,k:cp?cp.k:"",lb:cp?cp.lb:"",multi:e.t==="ATTRIB"&&p101>=0,fld:hayF&&g.some(x=>x[0]===102&&/ACAD_XDICTIONARY/.test(L[x[1]]))};
   E.vis=modVis(raw,e.t==="MTEXT");E.s=E.vis.map(x=>x.c).join("");if(!E.s.trim()&&e.t!=="ATTRIB")continue;
   if(E.multi)F.manual.push({k:"atributo multilínea",s:E.s});else F.ents.push(E)}
- try{const R=dxfAnalyze(dxfRead(td.decode(u)),name);F.sheets=R.sheets.length;R.sheets.forEach(s=>[...s.mt,...s.ptexts].forEach(t=>String(t.hd||"").split("/").forEach((h,k,a)=>{if(a.length>1&&k===0)return;const m=F.lam[h]=F.lam[h]||[];if(!m.includes(s.lab))m.push(s.lab)})))}catch(e){console.error(e)}
+ try{const R=dxfAnalyze(dxfRead(td.decode(u)),name);F.sheets=R.sheets.length;R.sheets.forEach(s=>{if(s.nfr===1&&!s.model&&/\d/.test(s.layout)&&!/^(layout|presentaci[oó]n) ?\d*$/i.test(s.layout)){s.cod=s.code;s.lab=s.layout}});F.cod={};R.sheets.forEach(s=>{F.cod[s.lab]=s.cod||s.code||""});R.sheets.forEach(s=>[...s.mt,...s.ptexts].forEach(t=>String(t.hd||"").split("/").forEach((h,k,a)=>{if(a.length>1&&k===0)return;const m=F.lam[h]=F.lam[h]||[];if(!m.includes(s.lab))m.push(s.lab)})))}catch(e){console.error(e)}
  return F}
+/* qué es cada atributo: por su mensaje y, si no tiene, por su nombre. Hay viñetas con nombres repetidos («XXXX», «00-00-0000»): se distinguen por orden y posición */
+function modClas(D,timbre){const R=D.map(d=>{const base=d.pr&&/[a-z]/i.test(d.pr)?d.pr:d.tag,n=nkey(base).replace(/[_.\-?:;]+/g," ").replace(/ +/g," ").trim();const f=/\bfecha\b|^date\b/.test(n);let k="";
+  if(timbre)k=f?"fecha":/^rev|revision/.test(n)?"revisión":/emitid|para|emision/.test(n)?"emitido para":"";
+  else if(f)k=/dibuj/.test(n)?"fecha dibujó":/solicit/.test(n)?"fecha solicitó":/aprob/.test(n)?"fecha aprobó":/calcul|proyect/.test(n)?"fecha calculó":/rev/.test(n)?"?":"fecha";
+  else if(/solicit/.test(n))k="solicitó";else if(/dibuj/.test(n))k="dibujó";else if(/revisad/.test(n))k="revisó";else if(/^reviso\b|revisor/.test(n))k="reviso?";
+  else if(/^(letra |numero |n[°º]? )?(de )?rev(ision)?( (n|nro|numero|no|actual))?[°º]?$/.test(n)||/^letra (de )?rev/.test(n))k="revisión";else if(/^rev(ision)?\b/.test(n))k="revisión (tabla)";
+  else if(/aprob/.test(n))k="aprobó";else if(/calcul/.test(n))k="calculó";else if(/^esc(ala)?s?\b|scale/.test(n))k="escala";else if(/cliente|mandante|propietario/.test(n))k="cliente";
+  else if(/^hojas?\b/.test(n))k="hoja";else if(/^(numero |n[°º]? |cod(igo)? )?(de |del )?(plano|lamina)\b|^codigo\b/.test(n))k="número de plano";else if(/titulo|identificaci|contenido|descripci/.test(n))k="título";
+  else if(/ubicacion|direccion|comuna/.test(n))k="ubicación";else if(/proyecto|^obra\b/.test(n))k="proyecto";else if(/^planta\b/.test(n))k="planta";else if(/^api\b/.test(n))k="api";else if(/referencia/.test(n))k="referencia";
+  return{k,lb:base.replace(/[_:?]+/g," ").trim()}});
+ const rv=D.filter((d,i)=>R[i].k==="revisión")[0],q=R.map((x,i)=>x.k==="?"?i:-1).filter(i=>i>=0);
+ if(q.length){let best=-1;if(!R.some(x=>x.k==="fecha")){best=q[0];if(rv)q.forEach(i=>{const e=j=>Math.hypot(D[j].x-rv.x,D[j].y-rv.y);if(e(i)<e(best))best=i})}q.forEach(i=>R[i].k=i===best?"fecha":R.some(x=>x.k==="revisó"||x.k==="reviso?")&&q.length>1||best<0?"fecha revisó":"fecha")}
+ const hay=R.some(x=>x.k==="revisó");R.forEach(x=>{if(x.k==="reviso?")x.k=hay?"iniciales revisión":"revisó"});return R}
 /* carácter visible ↔ posición en el texto con códigos de formato */
 function modVis(r,mt){const V=[];let i=0;const put=(c,n)=>{V.push({c,a:i,b:i+n});i+=n};
  while(i<r.length){const x=r.slice(i);let m;
@@ -1272,70 +1287,93 @@ function modFecha(nu,old){const n=nkey(nu);let d,m,y,x;if(/^(la )?(fecha )?(de )
  if(/^\d{1,2} de /.test(nkey(o)))return`${d} de ${MESES[m-1]} de ${y}`;
  return`${p(d)}-${p(m)}-${y}`}
 /* campos de la viñeta: cómo se dicen → cómo se llaman en el bloque */
-const CAMPOS=[["fecha","fecha",/\bfecha|^date$/,/^fecha$/],["revisión","(?:numero de |letra de )?revision",/\brevision\b|^(n )?rev( ?\d*)?$/,/^(revision|rev)$/],["escala","escalas?",/\besc(ala)?s?\b|scale/,/^escalas?$/],
- ["proyecto","(?:nombre del )?proyecto",/proyecto|^obra$|project/,/^(nombre )?(del )?proyecto$/],["cliente","(?:nombre del )?(?:cliente|mandante)",/cliente|mandante|propietario/,/^(cliente|mandante)$/],
- ["título","titulo(?: del plano| de la lamina)?|contenido|nombre del plano",/titulo|contenido|descripcion/,/^(titulo|contenido)$/],["número de lámina","(?:numero|codigo) (?:de la |de |del )?(?:lamina|plano)",/lamina|\blam\b|^(n |cod|codigo |numero )?(de )?plano$|codigo|dwg/,/^(lamina|plano|codigo)$/],
- ["dibujó","dibujo|dibujante|dibujado por",/dibuj/,/^dibujo$/],["revisó","reviso|revisor|revisado por",/reviso\b|revisado|revisor/,/^reviso$/],["aprobó","aprobo|aprobado por",/aprob/,/^aprobo$/],["calculó","calculo|calculista|calculado por",/calcul/,/^calculo$/],
- ["ubicación","ubicacion|direccion|comuna",/ubicacion|direccion|comuna/,/^(ubicacion|direccion)$/],["índice","indice",/indice/,/^indice$/]];
+const CAMPOS=[["fecha dibujó","fecha (?:de |del )?(?:dibujo|dibujado)"],["fecha solicitó","fecha (?:de )?(?:solicitud|solicito)"],["fecha aprobó","fecha (?:de )?(?:aprobacion|aprobo)"],["fecha revisó","fecha (?:de )?(?:reviso|revisado)"],["fecha calculó","fecha (?:de )?calculo"],
+ ["fecha","fechas?(?: de (?:la )?(?:revision|emision|emitido))?"],["iniciales revisión","iniciales(?: de (?:la )?revision)?"],["revisión","(?:(?:el |la )?(?:numero|letra) de (?:la )?)?(?:revision(?:es)?|rev)"],["emitido para","emitido para|emitido|emision"],["escala","escalas?"],
+ ["cliente","(?:nombre del )?(?:cliente|mandante)"],["título","titulo(?: del plano| de la lamina)?|contenido|nombre del plano"],["número de plano","(?:numero|codigo) (?:de la |de |del )?(?:lamina|plano)"],["proyecto","(?:nombre del )?proyecto"],
+ ["dibujó","dibujo|dibujante|dibujado por"],["revisó","reviso|revisor|revisado por"],["aprobó","aprobo|aprobado por"],["calculó","calculo|calculista|calculado por"],["solicitó","solicito|solicitado por"],["ubicación","ubicacion|direccion|comuna"],["planta","planta"],["api","api"]];
 const CAMPO_RE=CAMPOS.map(c=>c[1]).join("|");
 const campoDe=s=>{const n=nkey(s).replace(/^(?:el |la |los |las )?(?:campo |nuev[oa] )?/,"").replace(/ (?:actual|nuev[oa])$/,"");return CAMPOS.find(c=>new RegExp("^(?:"+c[1]+")$").test(n))||null};
+const LUGAR_T="(?:timbres?|sellos?|logos?|recuadros?)(?: (?:de |del |que dice |donde dice )?emitido para)?",LUGAR_V="(?:vinetas?|cajetin(?:es)?|rotulos?)";
 /* separa el dictado en instrucciones */
-function modClauses(t){const V="cambi(?:a|ar|e|en|ame|ale|emos)|re?emplaz(?:a|ar|e|en|ame)|sustitu(?:ye|ir|ya|yan)|modific(?:a|ar|que|ame)|corrig(?:e|eme|a)|corregir|actualiz(?:a|ar|e)|borr(?:a|ar|e|ame)|elimin(?:a|ar|e)|quit(?:a|ar|e|ale)|agreg(?:a|ar|ue)|anad(?:e|ir|a)|muev(?:e|a)|mover|desplaz(?:a|ar|e)|traslad(?:a|ar|e)|gir(?:a|ar|e)|alarg(?:a|ar|ue)|acort(?:a|ar|e)|insert(?:a|ar|e)";
- const out=[];for(const ln of t.split(/[\n;]+/)){const n=nstr(ln);const cut=[0];let last=null,m;
-  const re=new RegExp(`\\b(?:(${V})|(donde (?:dice|diga|decia|aparece))|(pon(?:er|le|ga|gale)?))\\b|(?:\\by |, *)(?:(?:en la vineta|en el cajetin) )?(?:el |la )(?:${CAMPO_RE})\\b`,"g");
+function modClauses(t){const V="(?:cambi|re?empla[zc]|modifi(?:c|qu)|actuali[zc]|borr|elimin|quit|agreg|agregu|desplaz|traslad|insert|alarg|alargu|acort)(?:a|e|as|es|an|en|ar|ame|ale|ales|arle|arles|alo|ala|amos|emos)|sustitu(?:ye|ir|ya|yan|yes)|corrig(?:e|eme|a|as|en)|corregir|anad(?:e|ir|a)|muev(?:e|a|es|as)|mover|gir(?:a|ar|e)";
+ const out=[];for(let ln of t.split(/[\n;]+/)){ln=ln.replace(/\s+(?:y )?con (?:la )?(?:nueva )?fecha(?: del?)?\s+/gi,", la fecha ").replace(/\s+(?:y )?con (?:la )?revisi[oó]n\s+/gi,", la revisión ").replace(/([^\s,]+)\s+(revisi[oó]n|fecha)(?=\s+(?:[a-z]|\d{1,2}|cero|uno|dos|tres|be|ce|de|efe|ge)\b(?!\s+por\b))/gi,(m,p,c)=>/^(?:la|el|las|los|de|del|por|para|a|en|y|e|una|nueva|esta|letra|n[uú]mero|dice|diga|cambi\S*|modifi\S*|actuali\S*|corri\S*|pon\S*|reempla\S*|revisi[oó]n)$/i.test(p)?m:`${p}, ${c}`);const seg=[];const n=nstr(ln);const cut=[0];let last=null,m;
+  const re=new RegExp(`\\b(?:(${V})|(donde (?:dice|diga|decia|aparece))|(pon(?:er|le|ga|gale)?))\\b|(?:\\by |, *)(?:(?:en la vineta|en el cajetin|en el timbre) )?(?:el |la |las )?(?:${CAMPO_RE})\\b`,"g");
   while((m=re.exec(n))){const k=m[1]?"v":m[2]?"d":m[3]?"p":"c";let at=m.index;
+   if(k==="c"&&/^(?:y |, *)$/.test(n.slice(0,at)))continue;
    if(k==="d"&&last&&/^\s*$/.test(n.slice(last.e,at))){last={k:"d",e:re.lastIndex};continue}
    if(k==="p"&&last&&last.k==="d"){last={k:"p",e:re.lastIndex};continue}
    if(k==="c"&&last&&last.k==="d")continue;
-   if(k==="v"||k==="d"||k==="p"){const pre=n.slice(0,at).match(/(?:en (?:la|las|el|los) (?:vinetas?|cajetin(?:es)?|rotulos?|laminas? [a-z]{0,4}[- ]?\d+[a-z]?)[, ]*)$/);if(pre)at-=pre[0].length}
-   if(at>cut[cut.length-1])cut.push(at);last={k,e:re.lastIndex}}
-  cut.forEach((a,i)=>{const s=ln.slice(a,cut[i+1]).replace(/^[\s,.]+/,"").replace(/^y /i,"").replace(/(?:[\s,.]+(?:y|e|adem[aá]s|tambi[eé]n|luego|despu[eé]s))*[\s,]*$/i,"").replace(/([^\s.]{2,})\.$/,"$1").trim();if(s.length>2)out.push(s)})}
+   if(k==="v"||k==="d"||k==="p"){const pre=n.slice(0,at).match(/(?:(?:y )?(?:en|del|al) ?(?:la|las|el|los)? ?(?:vinetas?|cajetin(?:es)?|rotulos?|(?:timbres?|sellos?|logos?)(?: (?:de )?emitido para)?|(?:laminas?|planos?|hojas?) [a-z]{0,4}[- ]?\d+[a-z]?)[, ]*)+$/);if(pre)at-=pre[0].length}
+   if(at>cut[cut.length-1])cut.push(at);last={k,e:re.lastIndex};if(cut[cut.length-1]===at)seg[cut.length-1]=k}
+  cut.forEach((a,i)=>{const s=ln.slice(a,cut[i+1]).replace(/^[\s,.]+/,"").replace(/^y /i,"").replace(/(?:[\s,.]+(?:y|e|adem[aá]s|tambi[eé]n|luego|despu[eé]s))*[\s,]*$/i,"").replace(/([^\s.]{2,})\.$/,"$1").trim();if(s.length>2&&!/^(?:(?:quiero|necesito|quisiera|por favor|hay que|puedes|debes|ahora|bueno|ya|ok|oye|claude|me|que|lo|entonces|y|tienes)[\s,]*)+$/i.test(s))out.push({s,c:seg[i]==="c"})})}
  return out}
 function modUnq(s){return s.trim().replace(/^[\s"'«“”:,]+|[\s"'»”“,]+$/g,"").trim()}
-const LETRA={be:"B",ve:"V",ce:"C",de:"D",e:"E",efe:"F",ge:"G",cero:"0",uno:"1",dos:"2",tres:"3",cuatro:"4",cinco:"5"};
+const LETRA={a:"A",efe:"F",hache:"H",be:"B",ve:"V",ce:"C",de:"D",e:"E",ge:"G",cero:"0",uno:"1",dos:"2",tres:"3",cuatro:"4",cinco:"5"};
 function modVal(campo,v){v=modUnq(v).replace(/\s+gui[oó]n\s+/gi,"-");if(!campo)return v;
  if(campo==="escala")v=v.replace(/(\d+)\s*(?:es a|a|en|:)\s*(\d+)/g,"$1:$2");
- if(campo==="revisión"){v=v.replace(/^(?:la )?(?:revisi[oó]n|letra|n[uú]mero)\s+/i,"");v=LETRA[nkey(v)]||v}
+ if(campo==="revisión"){v=v.replace(/^(?:(?:la|el|una|n[uú]mero|letra|revisi[oó]n|rev\.?)\s+)+/i,"");v=LETRA[nkey(v)]||v}
+ if(campo==="emitido para")v=v.replace(/^(?:(?:que diga|a|por)\s+)*(?:emitido\s+)?(?:para\s+)?/i,"");
+ if(/^fecha/.test(campo))v=v.replace(/^(?:(?:el|la|del?|al|a|es|fecha|d[ií]a)\s+)+(?=\S)/i,"");
  return v}
 function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
  const cutRe=(re,fn)=>{const n=nstr(c),m=n.match(re);if(m){if(fn)fn(m);c=(c.slice(0,m.index)+" "+c.slice(m.index+m[0].length)).replace(/\s+/g," ").trim()}};
- cutRe(/,?\s*\ben (?:todas las laminas|todos los planos|todo el plano|todo el set|todas partes)\b/);
- cutRe(/,?\s*\b(?:solo |solamente )?en (?:la|las) laminas? ((?:[a-z]{0,4}[- ]?\d+[a-z]?)(?:(?:, | y |, y )[a-z]{0,4}[- ]?\d+[a-z]?)*)/,m=>{op.lam=m[1].split(/, y |, | y /).map(x=>x.replace(/[- ]/g,""))});
- cutRe(/,?\s*\b(?:solo |solamente )?(?:en|de) (?:la |las |el |los )(?:vinetas?|cajetin(?:es)?|rotulos?)\b/,()=>{op.zona="viñeta"});
+ cutRe(/,?\s*\b(?:en|de) (?:todas las (?:laminas|hojas)|todos los planos|todo el plano|todo el set|todas partes|todos lados|todos|todas)\b/);
+ const dig=x=>{const o=[];x.split(/, y |, | y /).forEach(y=>{const g=y.match(/^(\d+) (?:al?|hasta (?:el|la)) (\d+)$/);if(g)for(let i=+g[1];i<=+g[2]&&i<+g[1]+400;i++)o.push(String(i));else o.push(y.replace(/[- ]/g,""))});return o};
+ cutRe(/,?\s*\b(?:solo |solamente )?(?:en|de|del|desde) ?(?:la |las |el |los )?(?:laminas?|planos?|hojas?) ((?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: (?:al?|hasta (?:el|la)) \d+)?(?:(?:, y |, | y )(?:[a-z]{1,3}[- ]?)?\d+[a-z]?(?: al? \d+)?)*)\b/,m=>{op.lam=dig(m[1])});
+ {const n=nstr(c),T=new RegExp(`\\b(?:en|del|de|al) ?(?:el |los |la )?${LUGAR_T}`).test(n),V=new RegExp(`\\b(?:en|del|de|a) ?(?:la |las |el |los )?${LUGAR_V}`).test(n);op.lug=T||V;op.zona=T&&V?"":T?"timbre":V?"viñeta":"";
+  for(let k=0;k<3;k++)cutRe(new RegExp(`,?\\s*\\b(?:tanto |como |y )?(?:solo |solamente |tambien )?(?:en|del|de|al|a) ?(?:la |las |el |los )?(?:${LUGAR_T}|${LUGAR_V})(?= |,|$)`))}
  c=c.replace(/^[\s,.]+/,"");const n=nstr(c);let m;
  if((m=n.match(/^(?:borr\w+|elimin\w+|quit\w+)\s+(?:el texto |la palabra |la frase |donde dice |donde aparece )?/))){op.k="rep";op.find=modUnq(c.slice(m[0].length));op.to="";op.del=true;return[op]}
+ const val1=v=>{const x=nkey(v);return/^(?:(?:la |rev(?:ision)? |letra )*)[a-z0-9]{1,3}$/.test(x)||LETRA[x]};
+ const mk=(k,to,old)=>Object.assign({},op,{k:"campo",campo:k,to:modVal(k,to)},old?{old:nkey(old)}:{});
+ const verbo=/^(?:(?:cambi|re?emplaz|sustitu|modific|corrig|correg|actualiz|pon)\w*\s+)?/;
+ // «emitido para revisión por (emitido para) construcción»
+ if((m=n.match(new RegExp(verbo.source.replace("^","^")+"(?:el |la )?(?:texto )?(?:que diga )?emitid[oa] para (.+?) (?:por|a) (.+)$")))&&m[1]!=="a"){const b=n.length-m[2].length;return[mk("emitido para",c.slice(b),m[1])]}
+ // «el timbre a construcción», «el logo que diga emitido para construcción»
+ if((m=n.match(new RegExp(verbo.source+`(?:el |la )?(?:texto (?:de|del) )?${LUGAR_T},? (?:a |por |con |que diga |debe decir |en )+(.+)$`)))){const t=c.slice(n.length-m[1].length);op.zona="timbre";return[mk(/^rev(ision)? /.test(m[1])||val1(t)?"revisión":modFecha(t,"")!==t?"fecha":"emitido para",t)]}
+ if((m=n.match(/^(?:que diga |debe decir |pon\w* )?emitid[oa] para (?:a |por )?(.+)$/)))return[mk("emitido para",c.slice(n.length-m[1].length))];
  // «donde dice X poner Y»
  if((m=n.match(/^(?:\w+ )?donde (?:dice|diga|decia|aparece) (.+?),? (?:por|que diga|debe decir|deberia decir|tiene que decir|pon(?:er|le|ga|gale)?|cambi\w+ (?:a|por)|va) (.+)$/))){const a=n.indexOf(m[1],m[0].search(/(?:dice|diga|decia|aparece) /)),b=n.length-m[2].length;
   return[Object.assign(op,{k:"rep",find:modUnq(c.slice(a,a+m[1].length)),to:modVal("",c.slice(b)),lit:true})]}
  const v=n.match(/^(?:cambi\w+|re?emplaz\w+|sustitu\w+|modific\w+|corrig\w+|corregir|actualiz\w+|pon(?:er|le|ga|gale)?)\s+/);let r=v?c.slice(v[0].length):c;
  const rn=nstr(r);
  // campo: «la fecha a / es / por / debe ser …»
- if((m=rn.match(new RegExp(`^(?:el |la )?(?:campo |nuev[oa] )?(${CAMPO_RE})(?: nuev[oa])?\\s*(?:: ?|,? (?:es |sea |debe ser |debe decir |que diga |que sea |queda en |queda |con |por |a |al |como )+)(.+)$`)))){const cp=campoDe(m[1]);return[Object.assign(op,{k:"campo",campo:cp[0],to:modVal(cp[0],r.slice(r.length-m[2].length))})]}
+ if((m=rn.match(new RegExp(`^(?:el |la )?(?:campo |nuev[oa] )?(${CAMPO_RE})(?: nuev[oa])?\\s*(?:: ?|,? (?:es |sea |debe ser |debe decir |que diga |que sea |queda en |queda |con |por |a |al |como )+)(.+)$`)))){const cp=campoDe(m[1]),t=r.slice(r.length-m[2].length);const pp=m[2].match(/^(.+?) (?:por|a) (.+)$/);
+  if(cp[0]==="revisión"&&pp&&val1(pp[1])&&val1(pp[2]))return[mk("revisión",pp[2].toUpperCase(),pp[1].replace(/^(?:la |rev(?:ision)? |letra )+/,""))];
+  if(cp[0]==="revisión"&&!val1(t)&&op.zona!=="viñeta")return[mk("emitido para",t,"revision"),mk("emitido para",t)];return[mk(cp[0],t)]}
+ // «revisión 0», «fecha 31 de diciembre de 2026» sin más palabras
+ if((m=rn.match(new RegExp(`^(?:el |la )?(${CAMPO_RE}) (.+)$`)))){const cp=campoDe(m[1]),t=r.slice(r.length-m[2].length);if(cp&&(cp[0]==="revisión"&&val1(t)||/^fecha/.test(cp[0])&&modFecha(t,"")!==t||cp[0]==="emitido para"&&!/ (?:por|a) /.test(t)))return[mk(cp[0],t)]}
  if(!v)return[];
  const lit=/^(?:el texto|la palabra|la frase|el valor) /.test(rn);const cands=[];
  for(const sep of [" por "," a "," con "]){for(let p=rn.indexOf(sep);p>0;p=rn.indexOf(sep,p+1)){let f=r.slice(0,p).replace(/^(?:el texto|la palabra|la frase|el valor) /i,"");const to=r.slice(p+sep.length);
    for(const g of new Set([modUnq(f),modUnq(f.replace(/^(?:el|la|los|las) /i,""))])){const cp=!lit&&campoDe(g);if(cp)cands.push(Object.assign({},op,{k:"campo",campo:cp[0],to:modVal(cp[0],to)}));
-    const w=!lit&&nkey(g).match(new RegExp(`^(${CAMPO_RE}) (.+)$`));if(w){const cw=campoDe(w[1]);cands.push(Object.assign({},op,{k:"campo",campo:cw[0],old:w[2],to:modVal(cw[0],modUnq(to).replace(new RegExp("^(?:la |el )?"+w[1].normalize("NFD")[0]+"\\S* ","i"),x=>campoDe(x)?"":x)),low:true}))}
+    const w=!lit&&nkey(g).match(new RegExp(`^(${CAMPO_RE}) (?:del? |actual )?(.+)$`));if(w){const cw=campoDe(w[1]);if(cw)cands.push(Object.assign({},op,{k:"campo",campo:cw[0],old:w[2],to:modVal(cw[0],modUnq(to).replace(new RegExp("^(?:(?:la|el) )?(?:"+w[1]+") ","i"),"")),low:true}))}
     cands.push(Object.assign({},op,{k:"rep",find:g,to:modVal("",to)}))}}}
  return cands}
-const lamOK=(E,F,L)=>!L.length||(F.lam[E.h]||[]).concat(F.sheets<=1?[F.name.replace(/\.(dxf|dwg)$/i,"")]:[]).some(x=>{const k=nkey(x).replace(/[^a-z0-9]/g,"");return L.some(l=>/^\d+$/.test(l)?+(k.match(/(\d+)[a-z]?$/)||[])[1]===+l:k===l||k.endsWith(l)&&/[a-z]/.test(l[0]))});
+const lamOK=(E,F,L)=>!L.length||(F.lam[E.h]||[]).flatMap(x=>[x,(F.cod||{})[x]||""]).concat(F.sheets<=1?[F.name.replace(/\.(dxf|dwg)$/i,"")]:[]).some(x=>{const n=nkey(x),k=n.replace(/[^a-z0-9]/g,""),de=n.match(/(\d+)\s*(?:de|\/)\s*\d+/),u=de?[de[1]]:n.match(/\d+/g)||[];return L.some(l=>/^\d+$/.test(l)?+u[u.length-1]===+l:k===l||k.endsWith(l)&&/[a-z]/.test(l[0]))});
+const modKey=E=>`${E.zona==="timbre"?"Timbre":"Viñeta"} · ${E.lb||E.tag}`;
+/* si cambia la revisión de la viñeta y el número de plano termina en la anterior (…-E), se ofrece cambiarlo también */
+function modSuf(op){if(op.k!=="campo"||op.campo!=="revisión")return null;const H=[];op.hits.forEach(h=>{if(h.E.zona!=="viñeta"||h.same)return;const o=h.E.s.trim();if(!o)return;h.F.ents.forEach(E=>{if(E.ins!==h.E.ins||E.k!=="número de plano")return;const m=E.s.match(/^(.*[-_ ])([A-Za-z0-9]{1,2})$/);if(m&&nkey(m[2])===nkey(o))H.push({F:h.F,E,lam:h.lam,set:true,on:false,after:m[1]+h.after,same:false})})});
+ return H.length?{k:"suf",src:"el número de plano termina en la revisión anterior",campo:"número de plano",nota:true,zona:"viñeta",lam:op.lam,hits:H,man:[]}:null}
 function modHits(op){const H=[];
  MOD.files.forEach(F=>{F.ents.forEach(E=>{if(!lamOK(E,F,op.lam))return;const lam=(F.lam[E.h]||[]).join(", ");
-  if(op.k==="campo"){const C=CAMPOS.find(c=>c[0]===op.campo);if(!C)return;
-   if(E.tag&&E.zona==="viñeta"){const a=nkey(E.tag.replace(/[_.\-]+/g," ")),b=nkey(E.pr).replace(/[:.?]+$/,"");if(!C[2].test(a)&&!C[2].test(b))return;if(op.old&&nkey(E.s)!==op.old)return;
-    H.push({F,E,lam,set:true,ex:C[3].test(a)||C[3].test(b),after:modCase(/[a-záéíóúñ]/.test(E.s)?E.s:"",op.campo==="fecha"?modFecha(op.to,E.s):op.to)})}
+  if(op.k==="dir"){if(!E.tag||modKey(E)!==op.key)return;H.push({F,E,lam,set:true,ex:true,after:/^fecha/.test(E.k)?modFecha(op.to,E.s):op.to});return}
+  if(op.k==="campo"){
+   if(E.tag&&(E.zona==="viñeta"||E.zona==="timbre")){if(E.k!==op.campo||(op.zona&&E.zona!==op.zona))return;if(op.old&&nkey(E.s)!==op.old)return;
+    H.push({F,E,lam,set:true,ex:true,after:modCase(/[a-záéíóúñ]/.test(E.s)?E.s:"",/^fecha/.test(op.campo)?modFecha(op.to,E.s):op.to)})}
    else if(!E.tag&&E.zona!=="modelo"){const w=E.s.match(/^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ.° ]{3,25}?)\s*:\s*(\S.*)$/);if(!w||!campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))||campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))[0]!==op.campo)return;if(op.old&&nkey(w[2])!==op.old)return;
     const a=E.s.lastIndexOf(w[2]);const nu=modCase(w[2],op.campo==="fecha"?modFecha(op.to,w[2].trim()):op.to);H.push({F,E,lam,rg:[[a,a+w[2].trimEnd().length-1]],nu:[nu],ex:true})}}
   else{const rg=modFind(E,op.find);if(!rg.length)return;H.push({F,E,lam,rg,nu:rg.map(([a,b])=>{const o=E.vis.slice(a,b+1).map(x=>x.c).join("");return op.del?"":modCase(o,/^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}$/.test(o)?modFecha(op.to,o):op.to)})})}})});
- let R=H;if(op.zona==="viñeta"){const z=R.filter(h=>h.E.zona==="viñeta");R=z.length?z:R.filter(h=>h.E.zona==="papel")}
+ let R=H;if(op.zona){const z=R.filter(h=>h.E.zona===op.zona);R=z.length||op.zona==="timbre"?z:R.filter(h=>h.E.zona==="papel")}
+ const pn=h=>(h.lam.match(/\d+/)||[1e6])[0]*1;R.sort((a,b)=>MOD.files.indexOf(a.F)-MOD.files.indexOf(b.F)||pn(a)-pn(b)||a.lam.localeCompare(b.lam)||a.E.zona.localeCompare(b.E.zona));
  if(op.k==="campo"&&R.some(h=>h.ex))R.forEach(h=>{h.on=!!h.ex});else R.forEach(h=>{h.on=true});
  R.forEach(h=>{if(!h.set){let s="",p=0;h.rg.forEach(([a,b],k)=>{s+=h.E.vis.slice(p,a).map(x=>x.c).join("")+h.nu[k];p=b+1});h.after=s+h.E.vis.slice(p).map(x=>x.c).join("")}
-  h.same=h.after===h.E.s;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&h.E.zona==="viñeta"});
+  h.same=h.after===h.E.s;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&(h.E.zona==="viñeta"||h.E.zona==="timbre")&&h.E.s.length>1});
  op.man=op.k==="rep"?MOD.files.reduce((a,F)=>a.concat(F.manual.filter(x=>{const V=modVis(x.s,false);return modFind({vis:V},op.find).length}).map(x=>x.k)),[]):[];
  return R}
-function modLocal(c){const cs=modParseClause(c);let man=null;for(const pass of [0,1])for(const op of cs){if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
+function modLocal(c,ctx){const cs=modParseClause(c);if(ctx)cs.forEach(o=>{if(!o.lug)o.zona=ctx.zona;if(!o.lam.length)o.lam=ctx.lam});let man=null;for(const pass of [0,1])for(const op of cs){if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
 /* con Claude disponible (clave API o dentro de Claude) interpreta lo que las reglas no entendieron */
-async function modIA(pend){const campos={};const freq={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(E.tag&&E.zona==="viñeta")(campos[E.tag]=campos[E.tag]||new Set()).add(E.s);else{const s=E.s.replace(/\s+/g," ").slice(0,120);freq[s]=(freq[s]||0)+1}}));
+async function modIA(pend){const campos={};const freq={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(E.tag&&(E.zona==="viñeta"||E.zona==="timbre"))(campos[modKey(E)]=campos[modKey(E)]||new Set()).add(E.s);else{const s=E.s.replace(/\s+/g," ").slice(0,120);freq[s]=(freq[s]||0)+1}}));
  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,350).map(x=>x[0]);
  const r=await askJSON(`Interpreta estas modificaciones dictadas por voz para planos estructurales en DXF. Solo puedes reemplazar textos que existan literalmente en las listas. No inventes: lo que no sea un reemplazo de texto claro (geometría, cotas, dudas) va en "pendientes".
 MODIFICACIONES:\n${pend.map((p,i)=>`${i+1}. ${p}`).join("\n")}
@@ -1375,24 +1413,25 @@ async function modAdd(list){const fs=[...list];let bad=[];
 function modShowFiles(){const L=MOD.files.map((F,i)=>`✔ ${esc(F.name)} · ${F.sheets||1} lámina${F.sheets>1?"s":""} · ${F.ents.length} textos${F.dwg?" · filtrado a DXF":""}${(F.av||[]).map(x=>`<br>&nbsp;&nbsp;⚠ ${esc(x)}`).join("")}`).concat(MOD.pdfs.map(p=>`· ${esc(p)} · PDF, solo referencia para el chat`),(MOD.bad||[]).map(b=>`⚠ ${esc(b)}`));
  if(MOD.pdfs.length&&!MOD.files.length)L.push("⚠ Un PDF no se puede modificar aquí. Agrega el DWG o DXF, o usa «Pedirlo por chat».");
  $("#modList").innerHTML=L.join("<br>");
- const T={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(!E.tag||E.zona!=="viñeta")return;const k=E.pr&&E.pr.length<40?E.pr:E.tag;const o=T[k]=T[k]||{};const s=E.s.trim();if(s)o[s]=(o[s]||0)+1}));
- const rows=Object.entries(T).filter(([k,o])=>Object.keys(o).length);$("#modVin").hidden=!rows.length;
- $("#modVinT").innerHTML=rows.length?`<div style="overflow-x:auto"><table class="ct"><tr><th>Campo</th><th>Valor actual (láminas)</th></tr>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${Object.entries(o).slice(0,8).map(([s,n])=>`${esc(s)} (${n})`).join(" · ")}${Object.keys(o).length>8?" · …":""}</td></tr>`).join("")}</table></div>`:""}
-function modClearRes(){MOD.ops=[];MOD.pend=[];MOD.out=[];MOD.log=[];$("#modRes").hidden=true;$("#modOps").innerHTML="";$("#modOut").textContent="";$("#btnModPdf").hidden=true;$("#btnModDl").hidden=true;fStatus()}
-async function modVer(){micStop();const t=$("#modTxt").value.trim();if(!MOD.files.length){toast(MOD.pdfs.length?"Agrega el DWG o DXF, o usa «Pedirlo por chat»":"Primero arrastra los planos (DWG o DXF)");return}if(!t){toast("Dicta o escribe la modificación");return}
- modClearRes();for(const c of modClauses(t)){const op=modLocal(c);if(op)MOD.ops.push(op);else MOD.pend.push(c)}
+ const T={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(!E.tag||(E.zona!=="viñeta"&&E.zona!=="timbre"))return;const k=modKey(E),o=T[k]=T[k]||{z:E.zona,v:{}};const s=E.s.trim();o.v[s]=(o.v[s]||0)+1}));
+ const rows=Object.entries(T).sort((a,b)=>(a[1].z==="timbre"?0:1)-(b[1].z==="timbre"?0:1));$("#modVin").hidden=!rows.length;
+ $("#modVinT").innerHTML=rows.length?`<div style="overflow-x:auto"><table class="ct"><tr><th>Campo</th><th>Valor actual (láminas)</th><th>Cambiar todos a</th></tr>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${Object.entries(o.v).slice(0,6).map(([s,n])=>`${esc(s||"(vacío)")} (${n})`).join(" · ")}${Object.keys(o.v).length>6?" · …":""}</td><td><input data-k="${esc(k)}" aria-label="Nuevo valor de ${esc(k)}" style="width:130px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)"></td></tr>`).join("")}</table></div>`:""}
+function modClearRes(){MOD.ops=[];MOD.pend=[];MOD.out=[];MOD.log=[];$("#modRes").hidden=true;$("#modOps").innerHTML="";$("#modOut").textContent="";$("#btnModPdf").hidden=true;fStatus()}
+async function modVer(){micStop();const t=$("#modTxt").value.trim();if(!MOD.files.length){toast(MOD.pdfs.length?"Agrega el DWG o DXF, o usa «Pedirlo por chat»":"Primero arrastra los planos (DWG o DXF)");return}if(!t&&![...document.querySelectorAll("#modVinT input[data-k]")].some(x=>x.value.trim())){toast("Dicta o escribe la modificación");return}
+ modClearRes();let ctx=null;for(const q of modClauses(t)){const op=modLocal(q.s,q.c?ctx:null);if(op){MOD.ops.push(op);ctx={zona:op.zona,lam:op.lam};const f=modSuf(op);if(f)MOD.ops.push(f)}else MOD.pend.push(q.s)}
+ document.querySelectorAll("#modVinT input[data-k]").forEach(x=>{const v=x.value.trim();if(!v)return;const op={k:"dir",key:x.dataset.k,campo:x.dataset.k,src:`${x.dataset.k}: ${v}`,to:v,zona:"",lam:[]};op.hits=modHits(op);if(op.hits.length){MOD.ops.push(op);const E=op.hits[0].E;if(E.k==="revisión"){const f=modSuf(Object.assign({},op,{k:"campo",campo:"revisión"}));if(f)MOD.ops.push(f)}}});
  if(MOD.pend.length&&engineOn()){$("#modRes").hidden=false;$("#modOps").textContent="Interpretando con Claude…";try{const r=await modIA(MOD.pend);MOD.ops.push(...r.ops);MOD.pend=r.pend}catch(e){console.error(e)}}
  modRender();$("#modRes").scrollIntoView({behavior:"smooth",block:"start"})}
 function modRender(){const H=[];
- MOD.ops.forEach((op,i)=>{const on=op.hits.filter(h=>h.on&&!h.same).length,tit=op.k==="campo"?`Campo «${op.campo}» → «${op.hits[0].after}»`:op.del?`Borrar «${op.find}»`:`«${op.find}» → «${op.hits.length?op.hits[0].nu?.[0]??op.to:op.to}»`;
+ MOD.ops.forEach((op,i)=>{const on=op.hits.filter(h=>h.on&&!h.same).length,zs=[...new Set(op.hits.map(h=>h.E.zona))],tit=op.k==="suf"?"Número de plano: ¿cambiar también la revisión del final?":op.k==="campo"||op.k==="dir"?zs.map(z=>{const q=op.hits.filter(h=>h.E.zona===z),u=x=>{const w=[...new Set(q.map(x))];return w.length>3?w.length+" valores":w.map(y=>`«${y||"vacío"}»`).join(", ")};return`${z==="timbre"?"Timbre":z==="viñeta"?"Viñeta":"Texto"} · ${op.k==="dir"?op.campo.replace(/^.*? · /,""):op.campo}: ${u(h=>h.E.s)} → ${u(h=>h.after)}`}).join("   |   "):op.del?`Borrar «${op.find}»`:`«${op.find}» → «${op.hits.length?op.hits[0].nu?.[0]??op.to:op.to}»`;
   H.push(`<div class="mop"><div><b>${esc(tit)}</b> <span class="sub" data-c="${i}">${op.hits.length?`${on} de ${op.hits.length} seleccionados`:"sin cambios automáticos"}</span></div><div class="sub">${esc(op.src)}${op.ia?" · interpretado por Claude: revisar":""}</div>`);
-  if(op.hits.length)H.push(`<details ${op.hits.length<=6?"open":""}><summary>Ver dónde cambia</summary><div class="opts"><label><input type="checkbox" data-all="${i}" ${on===op.hits.filter(h=>!h.same).length&&on?"checked":""}> <b>Todos</b></label>${op.hits.map((h,k)=>`<label><input type="checkbox" data-o="${i}" data-h="${k}" ${h.on&&!h.same?"checked":""} ${h.same?"disabled":""}> <span class="chip ver">${esc(h.lam||h.F.name)}</span><span class="chip ver">${esc(h.E.tag?h.E.zona+" · "+h.E.tag:h.E.zona)}</span> <s>${esc(h.E.s.slice(0,160)||"(vacío)")}</s> → <b>${esc(h.after.slice(0,160)||"(vacío)")}</b>${h.same?" · ya está así":""}${h.largo?' <span class="chip Media">MÁS LARGO: REVISAR QUE QUEPA</span>':""}${h.E.fld?' <span class="chip Media">PUEDE SER CAMPO AUTOMÁTICO: VERIFICAR EN AUTOCAD</span>':""}</label>`).join("")}</div></details>`);
+  if(op.hits.length)H.push(`<details ${op.hits.length<=6||op.k==="suf"?"open":""}><summary>Ver dónde cambia</summary><div class="opts">${op.k==="suf"?'<div class="sub">Sin marcar por defecto: márcalo si el código del plano debe seguir a la revisión.</div>':""}<label><input type="checkbox" data-all="${i}" ${on===op.hits.filter(h=>!h.same).length&&on?"checked":""}> <b>Todos</b></label>${op.hits.map((h,k)=>`<label><input type="checkbox" data-o="${i}" data-h="${k}" ${h.on&&!h.same?"checked":""} ${h.same?"disabled":""}> <span class="chip ver">${esc(h.lam||h.F.name)}</span><span class="chip ver">${esc(h.E.tag?h.E.zona+" · "+(h.E.lb||h.E.tag):h.E.zona)}</span> <s>${esc(h.E.s.slice(0,160)||"(vacío)")}</s> → <b>${esc(h.after.slice(0,160)||"(vacío)")}</b>${h.same?" · ya está así":""}${h.largo?' <span class="chip Media">MÁS LARGO: REVISAR QUE QUEPA</span>':""}${h.E.fld?' <span class="chip Media">PUEDE SER CAMPO AUTOMÁTICO: VERIFICAR EN AUTOCAD</span>':""}</label>`).join("")}</div></details>`);
   if(op.man&&op.man.length){const c={};op.man.forEach(x=>c[x]=(c[x]||0)+1);H.push(`<div class="engine off" style="margin-top:6px">También aparece en ${Object.entries(c).map(([k,n])=>`${n} ${k}${n>1?(k==="directriz"?"":"s"):""}`.replace(/(\d+) directriz$/,(m,x)=>x>1?x+" directrices":m)).join(", ")}: la app no los modifica; cámbialos en AutoCAD o pídelo por chat.</div>`)}
   H.push("</div>")});
  if(MOD.pend.length)H.push(`<div class="mop"><b>No se pudo aplicar</b><ul>${MOD.pend.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><div class="sub">No encontré ese texto o campo en el plano, o no es un cambio de texto. Dilo como «donde dice … poner …», con el texto tal como aparece, o usa «Pedirlo por chat».</div></div>`);
- $("#modOps").innerHTML=H.join("");$("#modRes").hidden=false;$("#btnModApl").hidden=!MOD.ops.some(o=>o.hits.length)}
+ $("#modOps").innerHTML=H.join("");$("#modRes").hidden=false;$("#btnModApl").hidden=$("#btnModLsp").hidden=!MOD.ops.some(o=>o.hits.length)}
 $("#modOps").addEventListener("change",e=>{const d=e.target.dataset;if(d.all!==undefined){const op=MOD.ops[d.all];op.hits.forEach(h=>h.on=e.target.checked);document.querySelectorAll(`#modOps input[data-o="${d.all}"]`).forEach(x=>{if(!x.disabled)x.checked=e.target.checked})}else if(d.o!==undefined)MOD.ops[d.o].hits[d.h].on=e.target.checked;else return;
- const i=d.all??d.o,op=MOD.ops[i];document.querySelector(`#modOps [data-c="${i}"]`).textContent=`${op.hits.filter(h=>h.on&&!h.same).length} de ${op.hits.length} seleccionados`;MOD.out=[];MOD.log=[];$("#btnModPdf").hidden=true;$("#btnModDl").hidden=true;$("#modOut").textContent="";fStatus()});
+ const i=d.all??d.o,op=MOD.ops[i];document.querySelector(`#modOps [data-c="${i}"]`).textContent=`${op.hits.filter(h=>h.on&&!h.same).length} de ${op.hits.length} seleccionados`;MOD.out=[];MOD.log=[];$("#btnModPdf").hidden=true;$("#modOut").textContent="";fStatus()});
 /* escribe solo las líneas de los textos cambiados y comprueba el resultado releyéndolo */
 function modBuild(){const out=[],log=[];let over=0;
  MOD.files.forEach(F=>{const by=new Map();MOD.ops.forEach(op=>op.hits.forEach(h=>{if(h.F===F&&h.on&&!h.same){if(!by.has(h.E))by.set(h.E,[]);by.get(h.E).push(h)}}));if(!by.size)return;
@@ -1404,7 +1443,7 @@ function modBuild(){const out=[],log=[];let over=0;
    if(!mt)L[E.idx[0]]=F.enc(raw)+cr;
    else{const ch=[];let p=0;const cs=raw.match(/\\U\+[0-9A-Fa-f]{4}|%%[cdp%]|%%\d{3}|\\[A-Za-z][^;\\]{0,60};|\\.|[^]/gu)||[];while(cs.length-p>250){ch.push(cs.slice(p,p+250).join(""));p+=250}const last=cs.slice(p).join("");const first=E.idx[0]-1;
     E.idx.forEach(x=>{L[x-1]=null;L[x]=null});L[first]=ch.map(c=>"  3"+cr+"\n"+F.enc(c)+cr+"\n").join("")+"  1"+cr+"\n"+F.enc(last)+cr}
-   const s=modVis(raw,mt).map(x=>x.c).join("");exp.set(E.h+"|"+E.t,s);log.push({f:F.name,lam:(F.lam[E.h]||[]).join(", "),z:E.tag?E.zona+" · "+E.tag:E.zona,a:E.s,b:s})});
+   const s=modVis(raw,mt).map(x=>x.c).join("");exp.set(E.h+"|"+E.t,s);log.push({f:F.name,lam:(F.lam[E.h]||[]).join(", "),z:E.tag?E.zona+" · "+(E.lb||E.tag):E.zona,h:E.h,raw0:E.raw,raw1:raw,a:E.s,b:s})});
   const bytes=binToBytes(L.filter(x=>x!==null).join("\n"));const G=modParse(F.name,bytes.buffer);
   const m=new Map(G.ents.map(E=>[E.h+"|"+E.t,E.s]));let mal=0;exp.forEach((s,h)=>{if((m.get(h)??"")!==s)mal++});
   if(G.ents.length+G.manual.length<F.ents.length+F.manual.length-[...exp.values()].filter(x=>!x.trim()).length)throw new Error(F.name+": el archivo resultante perdió textos; no se generó");
@@ -1413,9 +1452,48 @@ function modBuild(){const out=[],log=[];let over=0;
  return{out,log,over}}
 async function modDownload(){if(!MOD.out.length)return;if(MOD.out.length===1)return saveBlob(MOD.out[0].blob,MOD.out[0].name);
  const fs=[];for(const o of MOD.out)fs.push({name:o.name,data:new Uint8Array(await o.blob.arrayBuffer())});return saveBlob(zipStore(fs),`Planos_Modificados_${slugName(U($("#pNombre").value.trim())||"Proyecto")}_${today()}.zip`)}
-async function modAplicar(){try{const r=modBuild();if(!r.out.length){toast("No hay cambios seleccionados");return}MOD.out=r.out;MOD.log=r.log;fStatus();
-  $("#modOut").textContent=`Listo: ${r.log.length} texto${r.log.length>1?"s":""} modificado${r.log.length>1?"s":""} en ${r.out.length} archivo${r.out.length>1?"s":""}.${r.over?` ${r.over} cambio(s) caían sobre un mismo texto y se aplicó solo el primero: revisar.`:""} Abre el DXF en AutoCAD, revísalo y guárdalo como DWG.`;
-  $("#btnModPdf").hidden=false;$("#btnModDl").hidden=false;await modDownload()}catch(e){console.error(e);$("#modOut").textContent="No se pudo aplicar: "+(e.message||e)}}
+async function modAplicar(modo){try{$("#modOut").textContent="Aplicando…";await new Promise(r=>setTimeout(r,30));const r=modBuild();if(!r.log.length){$("#modOut").textContent="";toast("No hay cambios seleccionados");return}MOD.out=r.out;MOD.log=r.log;fStatus();const n=r.log.length,rep=r.over?` ${r.over} cambio(s) caían sobre un mismo texto y se aplicó solo el primero: revisar.`:"";
+  $("#modOut").textContent=(modo==="lsp"?`Listo: ${n} cambio(s). Abre el DWG original en AutoCAD y arrastra el archivo _CAMBIOS.lsp sobre el dibujo; si pregunta, elige «Cargar una vez». Revisa y guarda.`:`Listo: ${n} texto(s) modificado(s) en ${r.out.length} archivo(s). Abre el DXF en AutoCAD, revísalo y guárdalo como DWG.`)+rep;
+  $("#btnModPdf").hidden=false;if(modo==="lsp")await modLspDl();else await modDownload()}catch(e){console.error(e);$("#modOut").textContent="No se pudo aplicar: "+(e.message||e)}}
+/* rutina para aplicar los mismos cambios en el DWG abierto en AutoCAD, por identificador de cada texto */
+function modLsp(f){const q=s=>{const p=[];let b="";for(const ch of s){const k=ch.codePointAt(0);if(k<32||k>126){if(b)p.push(`"${b}"`);b="";p.push(`(chr ${k})`)}else b+=ch==="\\"||ch==='"'?"\\"+ch:ch}if(b||!p.length)p.push(`"${b}"`);return p.length>1?`(strcat ${p.join(" ")})`:p[0]};
+ const uni=s=>s.replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)));const L=MOD.log.filter(l=>l.f===f);
+ return`; ING ESTRUCTURAL - Revisor de Planos - etapa 5 Modificacion - ${today()}
+; Abrir el DWG original en AutoCAD y arrastrar este archivo sobre el dibujo.
+; Solo cambia los textos que siguen igual que cuando se revisaron. Se deshace con U.
+(vl-load-com)
+(defun ingmod-uno (h viejo nuevo / e o r)
+  (cond
+    ((not (setq e (handent h))) (setq ingmod-no (1+ ingmod-no)))
+    (T
+      (setq o (vlax-ename->vla-object e))
+      (setq r (vl-catch-all-apply 'vla-get-TextString (list o)))
+      (cond
+        ((vl-catch-all-error-p r) (setq ingmod-no (1+ ingmod-no)))
+        ((= r nuevo) (setq ingmod-ya (1+ ingmod-ya)))
+        ((/= r viejo) (setq ingmod-no (1+ ingmod-no)) (princ (strcat "\\nDistinto, no se cambia: " r)))
+        ((vl-catch-all-error-p (vl-catch-all-apply 'vla-put-TextString (list o nuevo)))
+          (setq ingmod-no (1+ ingmod-no)) (princ (strcat "\\nNo se pudo cambiar (capa bloqueada?): " r)))
+        (T (setq ingmod-si (1+ ingmod-si)))
+      )
+    )
+  )
+)
+(defun c:INGMOD ( / d)
+  (setq d (vla-get-ActiveDocument (vlax-get-acad-object)))
+  (setq ingmod-si 0 ingmod-ya 0 ingmod-no 0)
+  (vla-StartUndoMark d)
+${L.map(l=>`  (ingmod-uno "${l.h}" ${q(uni(l.raw0))} ${q(uni(l.raw1))})`).join("\n")}
+  (vla-EndUndoMark d)
+  (vla-Regen d acAllViewports)
+  (alert (strcat "Revisor ING: " (itoa ingmod-si) " textos cambiados, " (itoa ingmod-ya) " ya estaban, " (itoa ingmod-no) " sin cambiar."))
+  (princ)
+)
+(c:INGMOD)
+(princ)
+`.replace(/\n/g,"\r\n")}
+function modLspDl(){const fs=[...new Set(MOD.log.map(l=>l.f))];if(!fs.length)return;const nm=f=>f.replace(/\.(dxf|dwg)$/i,"")+"_CAMBIOS.lsp",en=f=>new TextEncoder().encode(modLsp(f));
+ if(fs.length===1)return saveBlob(new Blob([en(fs[0])],{type:"text/plain"}),nm(fs[0]));return saveBlob(zipStore(fs.map(f=>({name:nm(f),data:en(f)}))),`Cambios_AutoCAD_${today()}.zip`)}
 async function pdfMod(){const proj=U($("#pNombre").value.trim());const P=new MiniPDF({logo:await logoJpeg(),title:"REGISTRO DE MODIFICACIONES",sub:proj,date:today()});
  P.space(10);P.para("REGISTRO DE MODIFICACIONES DE PLANOS",{size:20,bold:true,color:"1F3864",center:true,after:6});if(proj)P.para(proj,{size:14,color:"2E5395",center:true,after:14});
  P.para("Modificaciones solicitadas",{size:11,bold:true,color:"1F3864",after:4});MOD.ops.filter(o=>o.hits.some(h=>h.on&&!h.same)).forEach(o=>P.para("• "+o.src,{size:9}));
@@ -1443,8 +1521,8 @@ function micStart(){if(!SR){micUI("Este navegador no permite dictar aquí. Usa C
  try{r.start();micOn=true;micUI("Escuchando…")}catch(e){micOn=false;micUI("No se pudo iniciar el micrófono.")}}
 $("#btnMic").onclick=()=>micOn?micStop():micStart();
 $("#btnModClr").onclick=()=>{micStop();$("#modTxt").value="";modClearRes()};
-$("#modTxt").addEventListener("input",()=>{if(!$("#modRes").hidden)modClearRes()});
-$("#btnModVer").onclick=modVer;$("#btnModApl").onclick=modAplicar;$("#btnModDl").onclick=modDownload;
+$("#modVinT").addEventListener("input",()=>{if(!$("#modRes").hidden)modClearRes()});$("#modTxt").addEventListener("input",()=>{if(!$("#modRes").hidden)modClearRes()});
+$("#btnModVer").onclick=modVer;$("#btnModApl").onclick=()=>modAplicar("dxf");$("#btnModLsp").onclick=()=>modAplicar("lsp");
 $("#btnModChat").onclick=()=>{micStop();if(!$("#modTxt").value.trim()){toast("Dicta o escribe la modificación");return}openChatWith(promptMod(),"Chat abierto: adjunta los planos (DWG o DXF) y envía.")};
 $("#btnModPdf").onclick=async()=>{toast("Generando PDF…");try{await emitirPdf(pdfMod,modPdfName())}catch(e){console.error(e);toast("No se pudo generar el PDF")}};
 {const d=$("#dropMod");d.onclick=()=>$("#modIn").click();d.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#modIn").click()}};$("#modIn").onclick=e=>e.stopPropagation();$("#modIn").onchange=e=>{const f=[...e.target.files];e.target.value="";modAdd(f)};
@@ -1458,7 +1536,7 @@ fStatus();
 </script>
 
 <script>
-/* App instalable (PWA) — versión 20261231-1415. Funciona sin conexión y se actualiza sola al abrirla con internet. */
+/* App instalable (PWA) — versión 20261231-1445. Funciona sin conexión y se actualiza sola al abrirla con internet. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
