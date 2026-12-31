@@ -60,7 +60,7 @@ button:focus-visible,.drop:focus-visible{outline:2px solid var(--logo1);outline-
 .chip.Alta{background:var(--bad-bg);color:var(--bad)} .chip.Media{background:var(--warn-bg);color:var(--warn)} .chip.Baja{background:var(--good-bg);color:var(--good)} .chip.ver{background:var(--alt);color:var(--logo1)}
 .engine{font-size:.86rem;padding:9px 12px;border-radius:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.engine.on{background:var(--good-bg);color:var(--good)}.engine.info{background:var(--alt);color:var(--muted)}.engine.off{background:var(--warn-bg);color:var(--warn)}button.lnk{padding:3px 9px;font-size:.8rem}
 .chatbox{margin-top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}.chatbox b{display:block;color:var(--logo1)}.chatbox span{font-size:.84rem;color:var(--muted)}
-.steps4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 12px}
+.steps4{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0 12px}
 .steps4 button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;min-width:0}
 .steps4 button i{font:800 1.3rem var(--ff-d);color:var(--logo1);font-style:normal;line-height:1}
 .steps4 button span{font-weight:600;font-size:.86rem;line-height:1.2}.steps4 button small{font-size:.72rem;color:var(--muted)}
@@ -75,7 +75,10 @@ table.ct{border-collapse:collapse;font-size:.76rem;width:100%}table.ct th{backgr
 .drop.small{padding:18px}.drop.small b{font-size:1.15rem}
 .folder{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid color-mix(in srgb,var(--logo1) 30%,var(--line));border-radius:8px;padding:10px 14px;margin-bottom:12px}.folder b{display:block;color:var(--logo1)}.folder span{font-size:.8rem;color:var(--muted)}
 table.cuadro tr.g td{background:color-mix(in srgb,var(--logo2) 16%,var(--surface));font-weight:700;color:var(--logo1)}table.cuadro tr.t td{font-weight:700}
+#fStat{display:flex;flex-wrap:wrap;gap:4px 0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--logo1);color:#fff;padding:9px 14px;border-radius:6px;font-size:.88rem;font-weight:600;z-index:9}
+.mic.on{background:var(--bad);border-color:var(--bad);color:#fff}#modVin summary,.mop summary{cursor:pointer;font-size:.86rem;color:var(--logo1);margin:4px 0}
+.mop{border-top:1px solid var(--line);padding:10px 0;font-size:.9rem;overflow-wrap:anywhere}.mop ul{margin:4px 0;padding-left:18px}.mop s{color:var(--muted)}.mop .opts{max-height:300px;overflow:auto}
 </style>
 
 <div class="wrap">
@@ -96,8 +99,9 @@ table.cuadro tr.g td{background:color-mix(in srgb,var(--logo2) 16%,var(--surface
       <button role="tab" data-t="2" aria-selected="false"><i>2</i><span>Revisión técnica</span><small>por chat · incluye normativa</small></button>
       <button role="tab" data-t="3" aria-selected="false"><i>3</i><span>Cubicación</span><small>por chat</small></button>
       <button role="tab" data-t="4" aria-selected="false"><i>4</i><span>Detallamiento complementario</span><small>DXF por chat</small></button>
+      <button role="tab" data-t="5" aria-selected="false"><i>5</i><span>Modificación</span><small>por voz · DWG o DXF</small></button>
     </nav>
-    <div class="folder"><div><b>Carpeta «Revisor Planos»</b><span id="fStat"></span></div><div class="btns"><button class="pri" id="btnFolder">📁 Guardar carpeta con los 4 informes</button><button id="btnReset" title="Borra las 4 etapas, los textos pegados, los DXF y el último informe guardado">🗑 Nuevo set de planos</button></div></div>
+    <div class="folder"><div><b>Carpeta «Revisor Planos»</b><span id="fStat"></span></div><div class="btns"><button class="pri" id="btnFolder">📁 Guardar carpeta con los informes</button><button id="btnReset" title="Borra las 5 etapas, los textos pegados, los DXF y el último informe guardado">🗑 Nuevo set de planos</button></div></div>
 
     <div class="tab" id="t1">
       <div id="engine" class="engine off"></div>
@@ -138,6 +142,21 @@ table.cuadro tr.g td{background:color-mix(in srgb,var(--logo2) 16%,var(--surface
       <div class="stepc"><b>Paso 2 · Agregar los DXF que entregó el chat</b><span>Arrástralos aquí (o haz clic) para incluirlos en la carpeta «Revisor Planos» junto con su índice.</span>
         <div class="drop small" id="dropDxf" tabindex="0" role="button" aria-label="Agregar DXF"><b>Arrastra aquí los DXF</b><input type="file" id="dxfIn" accept=".dxf" multiple hidden></div>
         <div id="dxfList" class="sub"></div></div>
+    </div>
+
+    <div class="tab" id="t5" hidden>
+      <div class="stepc"><b>Paso 1 · Planos a modificar</b><span>Arrastra el <b>DWG</b> o el <b>DXF</b>. El DWG se filtra a DXF aquí mismo. Tus originales no se tocan: se entrega una copia modificada en DXF.</span>
+        <div class="drop small" id="dropMod" tabindex="0" role="button" aria-label="Elegir o arrastrar los planos a modificar"><b>Arrastra aquí los planos</b><span>o haz clic para elegirlos · DWG o DXF para modificar; PDF solo como referencia para el chat</span><input type="file" id="modIn" accept=".dwg,.dxf,.pdf,application/pdf" multiple hidden></div>
+        <div id="modList" class="sub"></div>
+        <details id="modVin" hidden><summary>Viñeta detectada: ver campos y valores actuales</summary><div id="modVinT"></div></details></div>
+      <div class="stepc"><b>Paso 2 · Explica las modificaciones</b><span>Presiona el micrófono y habla; el texto queda abajo y lo puedes corregir. Ejemplos: «en la viñeta cambia la fecha a 15 de enero de 2027», «cambia la revisión a B», «donde dice H25 poner G25», «cambia A36 por A270ES en la lámina 3».</span>
+        <div class="btns" style="align-items:center"><button class="pri mic" id="btnMic" aria-pressed="false">🎤 Hablar</button><button id="btnModClr">Borrar texto</button><span class="sub" id="micMsg" role="status"></span></div>
+        <textarea id="modTxt" rows="5" aria-label="Modificaciones pedidas" placeholder="Aquí aparece lo que dictas. También puedes escribir."></textarea>
+        <div class="btns"><button class="pri" id="btnModVer">Ver los cambios</button><button id="btnModChat">Pedirlo por chat ↗</button></div></div>
+      <div class="stepc" id="modRes" hidden><b>Paso 3 · Revisa y aplica</b><span>Desmarca lo que no quieras cambiar.</span>
+        <div id="modOps"></div>
+        <div class="btns"><button class="pri" id="btnModApl">Aplicar y descargar DXF</button><button id="btnModPdf" hidden>Registro de cambios (PDF)</button><label class="sub"><input type="checkbox" id="modFir" checked> Registro con firma</label><button id="btnModDl" hidden>Descargar DXF otra vez</button></div>
+        <div class="sub" id="modOut" role="status"></div></div>
     </div>
   </section>
 
@@ -296,7 +315,7 @@ async function saveFile(filename,data){let d=null;try{d=await window.claude?.use
 const drop=$("#drop");
 ["dragenter","dragover"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();if(ev==="drop"||!e.relatedTarget)drop.classList.remove("over")}));
-document.addEventListener("drop",e=>{if(e.target.closest&&e.target.closest("#dropDxf"))return;if(e.dataTransfer&&e.dataTransfer.files.length&&$("#vRun").hidden){if($("#t1").hidden)document.querySelector('.steps4 button[data-t="1"]').click();review(e.dataTransfer.files)}});
+document.addEventListener("drop",e=>{if(e.target.closest&&e.target.closest("#dropDxf"))return;if(e.dataTransfer&&e.dataTransfer.files.length&&$("#vRun").hidden){if(!$("#t5").hidden){modAdd(e.dataTransfer.files);return}if($("#t1").hidden)document.querySelector('.steps4 button[data-t="1"]').click();review(e.dataTransfer.files)}});
 drop.onclick=()=>$("#fileIn").click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#fileIn").click()}};
 $("#fileIn").onchange=e=>{const f=[...e.target.files];e.target.value="";review(f)};
 $("#pNombre").addEventListener("input",e=>{const t=e.target,a=t.selectionStart;t.value=U(t.value);try{t.setSelectionRange(a,a)}catch(er){}});
@@ -901,7 +920,7 @@ Genera en DXF${o.length?": "+o.join("; "):" los detalles que falten"}.${extra?"\
 Usa capas ordenadas, cotas en mm y textos legibles a la escala indicada; guarda los DXF en la carpeta «Revisor Planos/4 Detallamiento Complementario» del proyecto (o entrégamelos como archivos) y dime qué contiene cada uno.`}
 
 /* ===== Pestañas y botones de las 4 etapas ===== */
-document.querySelectorAll(".steps4 button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".steps4 button").forEach(x=>x.setAttribute("aria-selected",x===b));["1","2","3","4"].forEach(t=>$("#t"+t).hidden=t!==b.dataset.t);try{localStorage.setItem("ing-revisor-tab",b.dataset.t)}catch(e){}});
+document.querySelectorAll(".steps4 button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".steps4 button").forEach(x=>x.setAttribute("aria-selected",x===b));["1","2","3","4","5"].forEach(t=>$("#t"+t).hidden=t!==b.dataset.t);try{localStorage.setItem("ing-revisor-tab",b.dataset.t)}catch(e){}});
 try{const t=localStorage.getItem("ing-revisor-tab");if(t)document.querySelector(`.steps4 button[data-t="${t}"]`)?.click()}catch(e){}
 $("#btnChat").onclick=()=>openChatWith(promptRevision(),"Chat de revisión abierto: adjunta los PDF y envía. Luego pega el informe en el Paso 2.");
 $("#btnChat2").onclick=$("#btnChat").onclick;
@@ -927,7 +946,7 @@ function fileBase(M){return M.titulo===T_GEN?"Revision_General":M.titulo===T_TEC
 const _sr2=showReport;showReport=function(){_sr2();if(lastModel){lastModel.titulo=T_GEN;RES.gen=lastModel}fStatus()};
 const _mfp=modelFromPaste;modelFromPaste=function(){const M=_mfp();if(M){M.titulo=T_TEC;RES.tec=M;showModel(M)}fStatus();return M};
 const _cfp=cubFromPaste;cubFromPaste=function(){const D=_cfp();if(D)RES.cub=D;fStatus();return D};
-function fStatus(){const s=[["1 General",RES.gen],["2 Técnica",RES.tec],["3 Cubicación",RES.cub],["4 Detallamiento",RES.det.files.length?1:null]];
+function fStatus(){const s=[["1 General",RES.gen],["2 Técnica",RES.tec],["3 Cubicación",RES.cub],["4 Detallamiento",RES.det.files.length?1:null],["5 Modificación",typeof MOD_LISTO==="function"&&MOD_LISTO()]];
  $("#fStat").innerHTML=s.map(([n,v])=>`<span class="chip ${v?"Baja":"ver"}" style="margin-right:4px">${v?"✔":"·"} ${n}</span>`).join("")}
 function addDxf(list){const fs=[...list].filter(f=>/\.dxf$/i.test(f.name));if(!fs.length){toast("Solo se aceptan archivos DXF");return}
  fs.forEach(f=>{if(!RES.det.files.some(x=>x.name===f.name))RES.det.files.push(f)});
@@ -1171,10 +1190,275 @@ async function applyDXF(){if(!DXQ.length)return;const files=DXQ;DXQ=[];const she
  if(!pdfN)S.notes.push("Revisión hecha solo con el DXF: arrastra también los PDF para detectar láminas repetidas por imagen.")}
 
 const _rvD=review;review=async function(list){const a=[...list];DXQ=a.filter(f=>/\.dxf$/i.test(f.name));return _rvD(a)};
+/* ===== Etapa 5 · Modificación: dictado por voz y cambio de textos directamente en el DXF (sin IA) ===== */
+function MOD_LISTO(){try{return MOD.out.length?1:null}catch(e){return null}}
+const MOD={files:[],pdfs:[],ops:[],pend:[],out:[],log:[]};
+const nch=c=>{const d=c.normalize("NFD")[0].toLowerCase();return/\s/.test(d)?" ":/[–—‐‑]/.test(d)?"-":/[“”«»]/.test(d)?'"':d.length===1?d:c};
+const nstr=s=>[...String(s||"")].map(nch).join("");           // sin tildes ni mayúsculas
+const nkey=s=>nstr(s).replace(/ +/g," ").trim();
+/* --- lectura byte a byte: lo que no se modifica queda idéntico al original --- */
+function bytesToBin(u){let o=[];for(let i=0;i<u.length;i+=32768)o.push(String.fromCharCode.apply(null,u.subarray(i,i+32768)));return o.join("")}
+function binToBytes(s){const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+const CP52={};{const td=new TextDecoder("windows-1252");for(let i=128;i<256;i++)CP52[td.decode(new Uint8Array([i]))]=i}
+function modParse(name,buf){const u=new Uint8Array(buf);const bin=bytesToBin(u);
+ if(/^AutoCAD Binary DXF/.test(bin))throw new Error("es un DXF binario; expórtalo como DXF ASCII (INGEXPORT o DXFOUT)");
+ if(!/SECTION/.test(bin.slice(0,4000)))throw new Error("no es un DXF válido");
+ const ver=(bin.match(/\$ACADVER\s+1\s+(AC\d+)/)||[])[1]||"",cp=((bin.match(/\$DWGCODEPAGE\s+3\s+(\S+)/)||[])[1]||"ANSI_1252").toUpperCase();
+ let utf=ver>="AC1021";if(utf){try{new TextDecoder("utf-8",{fatal:true}).decode(u)}catch(e){utf=false}}
+ const cps={ANSI_1250:"windows-1250",ANSI_1251:"windows-1251",ANSI_1254:"windows-1254"};const td=new TextDecoder(utf?"utf-8":cps[cp]||"windows-1252");
+ const F={name,utf,cp,L:bin.split("\n"),ents:[],manual:[],lam:{},sheets:0};
+ F.dec=s=>{s=s.replace(/\r$/,"");return/[\x80-\xff]/.test(s)?td.decode(binToBytes(s)):s};
+ F.enc=s=>{let o="";for(const c of s){const k=c.codePointAt(0);if(k<128)o+=c;else if(utf)o+=bytesToBin(new TextEncoder().encode(c));else if(!cps[cp]&&CP52[c])o+=String.fromCharCode(CP52[c]);else if(k<65536)o+="\\U+"+k.toString(16).toUpperCase().padStart(4,"0")}return o};
+ const L=F.L,N=L.length;let i=0,sec="",blk="",ins=null;const used={},paperB={},nest={},attN={},hasDef={},prom={};
+ const all=[];
+ while(i+1<N){const c=parseInt(L[i],10);if(c!==0){i+=2;continue}
+  const t=L[i+1].trim();let j=i+2;const g=[];while(j+1<N){const cc=parseInt(L[j],10);if(cc===0)break;g.push([cc,j+1]);j+=2}
+  const val=k=>{const p=g.find(x=>x[0]===k);return p?F.dec(L[p[1]]).trim():""};
+  if(t==="SECTION")sec=val(2);else if(t==="ENDSEC")sec="";
+  else if(sec==="BLOCKS"&&t==="BLOCK")blk=val(2).toUpperCase();else if(sec==="BLOCKS"&&t==="ENDBLK")blk="";
+  else if((sec==="BLOCKS"&&blk)||sec==="ENTITIES"){const B=sec==="ENTITIES"?"":blk;const paper=/^\*PAPER_SPACE/.test(B)||(!B&&val(67)==="1");const real=!B||/^\*(MODEL|PAPER)_SPACE/.test(B);
+   if(t==="INSERT"){const bn=val(2).toUpperCase();ins={bn,paper,real,n:0};used[bn]=1;if(real){if(paper)paperB[bn]=1}else(nest[B]=nest[B]||[]).push(bn)}
+   else if(t==="ATTDEF"){hasDef[B]=1;prom[B+"|"+val(2).toUpperCase()]=val(3);if(parseInt(val(70)||"0",10)&2)all.push({t,g,B,paper,real,h:val(5)})}
+   else if(t==="ATTRIB"){if(ins){attN[ins.bn]=(attN[ins.bn]||0)+(ins.real?1:0);ins.n++}all.push({t,g,B,paper:ins?ins.paper:paper,real,ins,tag:val(2).toUpperCase(),h:val(5)})}
+   else if(t==="TEXT"||t==="MTEXT")all.push({t,g,B,paper,real,h:val(5)});
+   else if(!/^\*[DT]/.test(B)){if(t==="DIMENSION"&&val(1)&&val(1)!=="<>")F.manual.push({k:"cota",s:dxfTxt(val(1))});
+    else if(t==="MULTILEADER"||t==="MLEADER"){const s=dxfTxt(val(304));if(s)F.manual.push({k:"directriz",s})}
+    else if(t==="ACAD_TABLE")g.filter(x=>x[0]===1||x[0]===302).forEach(x=>{const s=dxfTxt(F.dec(L[x[1]]));if(s)F.manual.push({k:"tabla",s})})}}
+  i=j}
+ const insCount={};all.forEach(e=>{if(e.ins)insCount[e.ins.bn]=Math.max(insCount[e.ins.bn]||0,e.ins.n)});
+ const vin={};[...new Set([...Object.keys(used),...Object.keys(paperB)])].forEach(b=>{if(/VI[ÑN]ETA|VINETA|CAJET|R[OÓ]TULO|TITLE|MARCO|FORMATO/i.test(b)||(paperB[b]&&hasDef[b])||(insCount[b]||0)>=4)vin[b]=1});
+ for(let k=0;k<4;k++)Object.keys(vin).forEach(b=>(nest[b]||[]).forEach(x=>vin[x]=1));
+ const hayF=/\bACAD_FIELD\b/.test(bin);
+ for(const e of all){if(/^\*[DT]/.test(e.B)||(!e.real&&!used[e.B]))continue;
+  const p101=e.g.findIndex(x=>x[0]===101);const g=p101<0?e.g:e.g.slice(0,p101);const txt=g.filter(x=>e.t==="MTEXT"?(x[0]===1||x[0]===3):x[0]===1);if(!txt.length)continue;
+  if(e.t!=="MTEXT")txt.length=1;const raw=txt.map(x=>F.dec(L[x[1]])).join("");
+  const zona=e.ins?(vin[e.ins.bn]?"viñeta":"bloque"):e.real?(e.paper?"papel":"modelo"):vin[e.B]?"viñeta":"bloque";
+  const E={t:e.t,h:e.h,zona,raw,idx:txt.map(x=>x[1]),tag:e.tag||"",pr:e.ins?prom[e.ins.bn+"|"+e.tag]||"":"",multi:e.t==="ATTRIB"&&p101>=0,fld:hayF&&g.some(x=>x[0]===102&&/ACAD_XDICTIONARY/.test(L[x[1]]))};
+  E.vis=modVis(raw,e.t==="MTEXT");E.s=E.vis.map(x=>x.c).join("");if(!E.s.trim()&&e.t!=="ATTRIB")continue;
+  if(E.multi)F.manual.push({k:"atributo multilínea",s:E.s});else F.ents.push(E)}
+ try{const R=dxfAnalyze(dxfRead(td.decode(u)),name);F.sheets=R.sheets.length;R.sheets.forEach(s=>[...s.mt,...s.ptexts].forEach(t=>String(t.hd||"").split("/").forEach((h,k,a)=>{if(a.length>1&&k===0)return;const m=F.lam[h]=F.lam[h]||[];if(!m.includes(s.lab))m.push(s.lab)})))}catch(e){console.error(e)}
+ return F}
+/* carácter visible ↔ posición en el texto con códigos de formato */
+function modVis(r,mt){const V=[];let i=0;const put=(c,n)=>{V.push({c,a:i,b:i+n});i+=n};
+ while(i<r.length){const x=r.slice(i);let m;
+  if((m=x.match(/^\\U\+([0-9A-Fa-f]{4})/)))put(String.fromCharCode(parseInt(m[1],16)),7);
+  else if((m=x.match(/^%%([cdp%])/i)))put({c:"Ø",d:"°",p:"±","%":"%"}[m[1].toLowerCase()],3);
+  else if((m=x.match(/^%%\d{3}/)))put(String.fromCharCode(+m[0].slice(2)),5);
+  else if((m=x.match(/^%%[uok]/i)))i+=3;
+  else if(mt&&x[0]==="\\"){if(/^\\[PXN]/.test(x))put("\n",2);else if(x[1]==="~")put(" ",2);else if(/^\\[\\{}]/.test(x))put(x[1],2);
+   else if((m=x.match(/^\\S[^;]*;/)))put("\uFFFC",m[0].length);else if(/^\\[LlOoKk]/.test(x))i+=2;else if((m=x.match(/^\\[A-Za-z][^;\\]*;/)))i+=m[0].length;else put("\\",1)}
+  else if(mt&&(x[0]==="{"||x[0]==="}"))i++;
+  else put(x[0],1)}
+ return V}
+const modEsc=(s,mt)=>(mt?s.replace(/[\\{}]/g,"\\$&"):s).replace(/Ø/g,"%%c");
+/* coincidencias de palabra completa, sin distinguir tildes ni mayúsculas */
+function modFind(E,find){const f=nkey(find);if(!f)return[];if(!E.n){const n=[],ix=[];E.vis.forEach((v,k)=>{const c=nch(v.c);if(c===" "&&n[n.length-1]===" ")return;n.push(c);ix.push(k)});E.n=n.join("");E.ix=ix}
+ const out=[],T=E.n,al=c=>c&&/[a-z0-9]/.test(c);if(f.length<=2&&T.trim()!==f)return[];
+ for(let p=T.indexOf(f);p>=0;p=T.indexOf(f,p+1)){const q=p+f.length,a=T[p-1],b=T[q];
+  if(al(a)&&al(f[0]))continue;if(al(b)&&al(f[f.length-1]))continue;
+  if(/\d/.test(f[f.length-1])&&/[.,]/.test(b||"")&&/\d/.test(T[q+1]||""))continue;if(/\d/.test(f[0])&&/[.,]/.test(a||"")&&/\d/.test(T[p-2]||""))continue;
+  out.push([E.ix[p],E.ix[q-1]]);p=q-1}
+ return out}
+function modCase(old,nu){const l=old.replace(/NCh(?=[\s-]?\d)/g,"").replace(/[^A-Za-zÁÉÍÓÚÑÜáéíóúñü]/g,"");if(!l||l===l.toUpperCase())return U(nu).replace(/\bNCH(?=[\s-]?\d)/g,"NCh");return/^[A-ZÁÉÍÓÚÑ]/.test(old)?nu.charAt(0).toUpperCase()+nu.slice(1):nu}
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+/* la fecha dictada se escribe con el mismo formato que ya tiene el plano */
+function modFecha(nu,old){const n=nkey(nu);let d,m,y,x;if(/^(la )?(fecha )?(de )?hoy$/.test(n)){const t=new Date();d=t.getDate();m=t.getMonth()+1;y=t.getFullYear()}
+ else if((x=n.match(/^(?:el )?(\d{1,2}|primero)(?: de)? ([a-z]+)(?: (?:de |del )?(\d{4}|\d{2}))?$/))&&MESES.indexOf(x[2].replace("setiembre","septiembre"))>=0){d=x[1]==="primero"?1:+x[1];m=MESES.indexOf(x[2].replace("setiembre","septiembre"))+1;y=x[3]?+x[3]:new Date().getFullYear()}
+ else if((x=n.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2,4})$/))){d=+x[1];m=+x[2];y=+x[3]}else return nu;
+ if(y<100)y+=2000;if(d<1||d>31||m<1||m>12)return nu;const p=v=>String(v).padStart(2,"0");
+ const o=String(old||"").trim(),k=o.match(/^\d{1,2}([-\/.])\d{1,2}[-\/.](\d{2,4})$/),mm=nkey(o).match(/^([a-z]{3,})(\.?)([ \-\/.]+(?:de |del )?)(\d{4}|\d{2})$/);
+ if(k)return p(d)+k[1]+p(m)+k[1]+(k[2].length===2?p(y%100):y);
+ if(mm&&MESES.some(z=>z.startsWith(mm[1])))return(mm[1].length>3?MESES[m-1]:MESES[m-1].slice(0,3))+mm[2]+mm[3]+(mm[4].length===2?p(y%100):y);
+ if(/^\d{1,2} de /.test(nkey(o)))return`${d} de ${MESES[m-1]} de ${y}`;
+ return`${p(d)}-${p(m)}-${y}`}
+/* campos de la viñeta: cómo se dicen → cómo se llaman en el bloque */
+const CAMPOS=[["fecha","fecha",/\bfecha|^date$/,/^fecha$/],["revisión","(?:numero de |letra de )?revision",/\brevision\b|^(n )?rev( ?\d*)?$/,/^(revision|rev)$/],["escala","escalas?",/\besc(ala)?s?\b|scale/,/^escalas?$/],
+ ["proyecto","(?:nombre del )?proyecto",/proyecto|^obra$|project/,/^(nombre )?(del )?proyecto$/],["cliente","(?:nombre del )?(?:cliente|mandante)",/cliente|mandante|propietario/,/^(cliente|mandante)$/],
+ ["título","titulo(?: del plano| de la lamina)?|contenido|nombre del plano",/titulo|contenido|descripcion/,/^(titulo|contenido)$/],["número de lámina","(?:numero|codigo) (?:de la |de |del )?(?:lamina|plano)",/lamina|\blam\b|^(n |cod|codigo |numero )?(de )?plano$|codigo|dwg/,/^(lamina|plano|codigo)$/],
+ ["dibujó","dibujo|dibujante|dibujado por",/dibuj/,/^dibujo$/],["revisó","reviso|revisor|revisado por",/reviso\b|revisado|revisor/,/^reviso$/],["aprobó","aprobo|aprobado por",/aprob/,/^aprobo$/],["calculó","calculo|calculista|calculado por",/calcul/,/^calculo$/],
+ ["ubicación","ubicacion|direccion|comuna",/ubicacion|direccion|comuna/,/^(ubicacion|direccion)$/],["índice","indice",/indice/,/^indice$/]];
+const CAMPO_RE=CAMPOS.map(c=>c[1]).join("|");
+const campoDe=s=>{const n=nkey(s).replace(/^(?:el |la |los |las )?(?:campo |nuev[oa] )?/,"").replace(/ (?:actual|nuev[oa])$/,"");return CAMPOS.find(c=>new RegExp("^(?:"+c[1]+")$").test(n))||null};
+/* separa el dictado en instrucciones */
+function modClauses(t){const V="cambi(?:a|ar|e|en|ame|ale|emos)|re?emplaz(?:a|ar|e|en|ame)|sustitu(?:ye|ir|ya|yan)|modific(?:a|ar|que|ame)|corrig(?:e|eme|a)|corregir|actualiz(?:a|ar|e)|borr(?:a|ar|e|ame)|elimin(?:a|ar|e)|quit(?:a|ar|e|ale)|agreg(?:a|ar|ue)|anad(?:e|ir|a)|muev(?:e|a)|mover|desplaz(?:a|ar|e)|traslad(?:a|ar|e)|gir(?:a|ar|e)|alarg(?:a|ar|ue)|acort(?:a|ar|e)|insert(?:a|ar|e)";
+ const out=[];for(const ln of t.split(/[\n;]+/)){const n=nstr(ln);const cut=[0];let last=null,m;
+  const re=new RegExp(`\\b(?:(${V})|(donde (?:dice|diga|decia|aparece))|(pon(?:er|le|ga|gale)?))\\b|(?:\\by |, *)(?:(?:en la vineta|en el cajetin) )?(?:el |la )(?:${CAMPO_RE})\\b`,"g");
+  while((m=re.exec(n))){const k=m[1]?"v":m[2]?"d":m[3]?"p":"c";let at=m.index;
+   if(k==="d"&&last&&/^\s*$/.test(n.slice(last.e,at))){last={k:"d",e:re.lastIndex};continue}
+   if(k==="p"&&last&&last.k==="d"){last={k:"p",e:re.lastIndex};continue}
+   if(k==="c"&&last&&last.k==="d")continue;
+   if(k==="v"||k==="d"||k==="p"){const pre=n.slice(0,at).match(/(?:en (?:la|las|el|los) (?:vinetas?|cajetin(?:es)?|rotulos?|laminas? [a-z]{0,4}[- ]?\d+[a-z]?)[, ]*)$/);if(pre)at-=pre[0].length}
+   if(at>cut[cut.length-1])cut.push(at);last={k,e:re.lastIndex}}
+  cut.forEach((a,i)=>{const s=ln.slice(a,cut[i+1]).replace(/^[\s,.]+/,"").replace(/^y /i,"").replace(/(?:[\s,.]+(?:y|e|adem[aá]s|tambi[eé]n|luego|despu[eé]s))*[\s,]*$/i,"").replace(/([^\s.]{2,})\.$/,"$1").trim();if(s.length>2)out.push(s)})}
+ return out}
+function modUnq(s){return s.trim().replace(/^[\s"'«“”:,]+|[\s"'»”“,]+$/g,"").trim()}
+const LETRA={be:"B",ve:"V",ce:"C",de:"D",e:"E",efe:"F",ge:"G",cero:"0",uno:"1",dos:"2",tres:"3",cuatro:"4",cinco:"5"};
+function modVal(campo,v){v=modUnq(v).replace(/\s+gui[oó]n\s+/gi,"-");if(!campo)return v;
+ if(campo==="escala")v=v.replace(/(\d+)\s*(?:es a|a|en|:)\s*(\d+)/g,"$1:$2");
+ if(campo==="revisión"){v=v.replace(/^(?:la )?(?:revisi[oó]n|letra|n[uú]mero)\s+/i,"");v=LETRA[nkey(v)]||v}
+ return v}
+function modParseClause(c){const op={src:c,zona:"",lam:[],hits:[]};
+ const cutRe=(re,fn)=>{const n=nstr(c),m=n.match(re);if(m){if(fn)fn(m);c=(c.slice(0,m.index)+" "+c.slice(m.index+m[0].length)).replace(/\s+/g," ").trim()}};
+ cutRe(/,?\s*\ben (?:todas las laminas|todos los planos|todo el plano|todo el set|todas partes)\b/);
+ cutRe(/,?\s*\b(?:solo |solamente )?en (?:la|las) laminas? ((?:[a-z]{0,4}[- ]?\d+[a-z]?)(?:(?:, | y |, y )[a-z]{0,4}[- ]?\d+[a-z]?)*)/,m=>{op.lam=m[1].split(/, y |, | y /).map(x=>x.replace(/[- ]/g,""))});
+ cutRe(/,?\s*\b(?:solo |solamente )?(?:en|de) (?:la |las |el |los )(?:vinetas?|cajetin(?:es)?|rotulos?)\b/,()=>{op.zona="viñeta"});
+ c=c.replace(/^[\s,.]+/,"");const n=nstr(c);let m;
+ if((m=n.match(/^(?:borr\w+|elimin\w+|quit\w+)\s+(?:el texto |la palabra |la frase |donde dice |donde aparece )?/))){op.k="rep";op.find=modUnq(c.slice(m[0].length));op.to="";op.del=true;return[op]}
+ // «donde dice X poner Y»
+ if((m=n.match(/^(?:\w+ )?donde (?:dice|diga|decia|aparece) (.+?),? (?:por|que diga|debe decir|deberia decir|tiene que decir|pon(?:er|le|ga|gale)?|cambi\w+ (?:a|por)|va) (.+)$/))){const a=n.indexOf(m[1],m[0].search(/(?:dice|diga|decia|aparece) /)),b=n.length-m[2].length;
+  return[Object.assign(op,{k:"rep",find:modUnq(c.slice(a,a+m[1].length)),to:modVal("",c.slice(b)),lit:true})]}
+ const v=n.match(/^(?:cambi\w+|re?emplaz\w+|sustitu\w+|modific\w+|corrig\w+|corregir|actualiz\w+|pon(?:er|le|ga|gale)?)\s+/);let r=v?c.slice(v[0].length):c;
+ const rn=nstr(r);
+ // campo: «la fecha a / es / por / debe ser …»
+ if((m=rn.match(new RegExp(`^(?:el |la )?(?:campo |nuev[oa] )?(${CAMPO_RE})(?: nuev[oa])?\\s*(?:: ?|,? (?:es |sea |debe ser |debe decir |que diga |que sea |queda en |queda |con |por |a |al |como )+)(.+)$`)))){const cp=campoDe(m[1]);return[Object.assign(op,{k:"campo",campo:cp[0],to:modVal(cp[0],r.slice(r.length-m[2].length))})]}
+ if(!v)return[];
+ const lit=/^(?:el texto|la palabra|la frase|el valor) /.test(rn);const cands=[];
+ for(const sep of [" por "," a "," con "]){for(let p=rn.indexOf(sep);p>0;p=rn.indexOf(sep,p+1)){let f=r.slice(0,p).replace(/^(?:el texto|la palabra|la frase|el valor) /i,"");const to=r.slice(p+sep.length);
+   for(const g of new Set([modUnq(f),modUnq(f.replace(/^(?:el|la|los|las) /i,""))])){const cp=!lit&&campoDe(g);if(cp)cands.push(Object.assign({},op,{k:"campo",campo:cp[0],to:modVal(cp[0],to)}));
+    const w=!lit&&nkey(g).match(new RegExp(`^(${CAMPO_RE}) (.+)$`));if(w){const cw=campoDe(w[1]);cands.push(Object.assign({},op,{k:"campo",campo:cw[0],old:w[2],to:modVal(cw[0],modUnq(to).replace(new RegExp("^(?:la |el )?"+w[1].normalize("NFD")[0]+"\\S* ","i"),x=>campoDe(x)?"":x)),low:true}))}
+    cands.push(Object.assign({},op,{k:"rep",find:g,to:modVal("",to)}))}}}
+ return cands}
+const lamOK=(E,F,L)=>!L.length||(F.lam[E.h]||[]).concat(F.sheets<=1?[F.name.replace(/\.(dxf|dwg)$/i,"")]:[]).some(x=>{const k=nkey(x).replace(/[^a-z0-9]/g,"");return L.some(l=>/^\d+$/.test(l)?+(k.match(/(\d+)[a-z]?$/)||[])[1]===+l:k===l||k.endsWith(l)&&/[a-z]/.test(l[0]))});
+function modHits(op){const H=[];
+ MOD.files.forEach(F=>{F.ents.forEach(E=>{if(!lamOK(E,F,op.lam))return;const lam=(F.lam[E.h]||[]).join(", ");
+  if(op.k==="campo"){const C=CAMPOS.find(c=>c[0]===op.campo);if(!C)return;
+   if(E.tag&&E.zona==="viñeta"){const a=nkey(E.tag.replace(/[_.\-]+/g," ")),b=nkey(E.pr).replace(/[:.?]+$/,"");if(!C[2].test(a)&&!C[2].test(b))return;if(op.old&&nkey(E.s)!==op.old)return;
+    H.push({F,E,lam,set:true,ex:C[3].test(a)||C[3].test(b),after:modCase(/[a-záéíóúñ]/.test(E.s)?E.s:"",op.campo==="fecha"?modFecha(op.to,E.s):op.to)})}
+   else if(!E.tag&&E.zona!=="modelo"){const w=E.s.match(/^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ.° ]{3,25}?)\s*:\s*(\S.*)$/);if(!w||!campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))||campoDe(w[1].replace(/\.$/,"").replace(/^rev$/i,"revisión").replace(/^esc$/i,"escala"))[0]!==op.campo)return;if(op.old&&nkey(w[2])!==op.old)return;
+    const a=E.s.lastIndexOf(w[2]);const nu=modCase(w[2],op.campo==="fecha"?modFecha(op.to,w[2].trim()):op.to);H.push({F,E,lam,rg:[[a,a+w[2].trimEnd().length-1]],nu:[nu],ex:true})}}
+  else{const rg=modFind(E,op.find);if(!rg.length)return;H.push({F,E,lam,rg,nu:rg.map(([a,b])=>{const o=E.vis.slice(a,b+1).map(x=>x.c).join("");return op.del?"":modCase(o,/^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}$/.test(o)?modFecha(op.to,o):op.to)})})}})});
+ let R=H;if(op.zona==="viñeta"){const z=R.filter(h=>h.E.zona==="viñeta");R=z.length?z:R.filter(h=>h.E.zona==="papel")}
+ if(op.k==="campo"&&R.some(h=>h.ex))R.forEach(h=>{h.on=!!h.ex});else R.forEach(h=>{h.on=true});
+ R.forEach(h=>{if(!h.set){let s="",p=0;h.rg.forEach(([a,b],k)=>{s+=h.E.vis.slice(p,a).map(x=>x.c).join("")+h.nu[k];p=b+1});h.after=s+h.E.vis.slice(p).map(x=>x.c).join("")}
+  h.same=h.after===h.E.s;h.largo=h.after.length>Math.max(h.E.s.length*1.2,h.E.s.length+3)&&h.E.zona==="viñeta"});
+ op.man=op.k==="rep"?MOD.files.reduce((a,F)=>a.concat(F.manual.filter(x=>{const V=modVis(x.s,false);return modFind({vis:V},op.find).length}).map(x=>x.k)),[]):[];
+ return R}
+function modLocal(c){const cs=modParseClause(c);let man=null;for(const pass of [0,1])for(const op of cs){if(!!op.low!==!!pass||(!op.to&&!op.del))continue;op.hits=modHits(op);if(op.hits.length)return op;if(op.man.length&&!man)man=op}return man}
+/* con Claude disponible (clave API o dentro de Claude) interpreta lo que las reglas no entendieron */
+async function modIA(pend){const campos={};const freq={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(E.tag&&E.zona==="viñeta")(campos[E.tag]=campos[E.tag]||new Set()).add(E.s);else{const s=E.s.replace(/\s+/g," ").slice(0,120);freq[s]=(freq[s]||0)+1}}));
+ const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,350).map(x=>x[0]);
+ const r=await askJSON(`Interpreta estas modificaciones dictadas por voz para planos estructurales en DXF. Solo puedes reemplazar textos que existan literalmente en las listas. No inventes: lo que no sea un reemplazo de texto claro (geometría, cotas, dudas) va en "pendientes".
+MODIFICACIONES:\n${pend.map((p,i)=>`${i+1}. ${p}`).join("\n")}
+CAMPOS DE LA VIÑETA (valores actuales): ${JSON.stringify(Object.fromEntries(Object.entries(campos).map(([k,v])=>[k,[...v].slice(0,6)])))}
+TEXTOS DEL PLANO: ${JSON.stringify(top)}
+Responde solo JSON: {"cambios":[{"n":1,"buscar":"texto existente","reemplazar":"texto nuevo","zona":"viñeta"|"todo"}],"pendientes":[números]}`,{});
+ const ops=[],ok=new Set();(r.cambios||[]).forEach(x=>{if(!x||!x.buscar||typeof x.reemplazar!=="string")return;const op={src:pend[x.n-1]||String(x.buscar),k:"rep",find:String(x.buscar),to:x.reemplazar,del:!x.reemplazar,zona:x.zona==="viñeta"?"viñeta":"",lam:[],ia:true};op.hits=modHits(op);if(op.hits.length){ops.push(op);ok.add(x.n)}});
+ (r.pendientes||[]).forEach(k=>ok.delete(k));return{ops,pend:pend.filter((p,i)=>!ok.has(i+1))}}
+
+/* --- filtro DWG → DXF dentro de la app (mismo motor que la habilidad «filtro-dwg»); se carga solo al usarlo --- */
+let DWGL=null;
+async function dwgFiltro(buf){if(!DWGL)DWGL=(async()=>{const m=await import(new URL("dwg/dist/libredwg-web.js",document.baseURI).href);return{m,L:await m.LibreDwg.create(new URL("dwg/wasm",document.baseURI).href)}})();
+ let K;try{K=await DWGL}catch(e){DWGL=null;console.error(e);throw new Error("no se pudo cargar el conversor DWG; revisa la conexión")}
+ if(!/^AC10/.test(bytesToBin(new Uint8Array(buf,0,Math.min(6,buf.byteLength)))))throw new Error("no es un DWG válido");
+ let o=null,c={},desc=0;try{o=K.L.dwg_write_dxf(buf.slice(0))}catch(e){console.error(e);DWGL=null}
+ if(!o||!o.length)throw new Error("no se pudo convertir; exporta el DXF con INGEXPORT");
+ let ctrl=true;try{const d=K.L.dwg_read_data(buf.slice(0),K.m.Dwg_File_Type.DWG);const r=K.L.convertEx(d);try{K.L.dwg_free(d)}catch(e){}
+  for(const b of r.database.tables.BLOCK_RECORD.entries)for(const e of b.entities||[]){const t=e.type.replace(/POLYLINE[23]D/,"POLYLINE");c[t]=(c[t]||0)+1}desc=r.stats.unknownEntityCount||0}catch(e){console.error(e);ctrl=false}
+ const L=bytesToBin(o).split("\n"),n={},H=new Set(),O=[];let sec="",cur=null;
+ for(let i=0;i+1<L.length;i+=2){const k=parseInt(L[i],10),v=L[i+1].trim();if(k===0){cur={t:v,g:[],i};if(v!=="SECTION"&&v!=="ENDSEC"){if(sec==="BLOCKS"||sec==="ENTITIES")n[v]=(n[v]||0)+1;else if(sec==="OBJECTS")O.push(cur)}}
+  else if(cur){if(cur.t==="SECTION"&&k===2)sec=v;if((k===5||k===105)&&!cur.h&&cur.t!=="SECTION"){cur.h=v;H.add(v.toUpperCase())}if(sec==="OBJECTS"&&cur.t==="DICTIONARY")cur.g.push([k,i,v]);if(cur.t==="BLOCK"&&k===70&&(+v&4))n.XREF=(n.XREF||0)+1}}
+ // entradas de diccionario que apuntan a objetos inexistentes: se quitan
+ O.forEach(o=>{for(let k=0;k+1<o.g.length;k++){const a=o.g[k],b=o.g[k+1];if(a[0]===3&&(b[0]===350||b[0]===360)&&!H.has(b[2].toUpperCase()))[a[1],a[1]+1,b[1],b[1]+1].forEach(x=>L[x]=null)}});
+ const lost=Object.entries(c).filter(([k,v])=>(n[k]||0)<v),nl=lost.reduce((a,[k,v])=>a+v-(n[k]||0),0),tot=Object.values(c).reduce((a,b)=>a+b,0);
+ if(nl>0.01*tot)throw new Error(`la conversión perdió ${nl} de ${tot} entidades; exporta el DXF con INGEXPORT`);
+ const w=[];if(!ctrl)w.push("no se pudo comprobar la conversión");if(nl)w.push(`${nl} entidad(es) perdidas: ${lost.map(x=>x[0]).join(", ")}`);if(desc)w.push(`${desc} entidad(es) no reconocidas`);
+ if(n.XREF)w.push(`${n.XREF} referencia(s) externa(s), sin su contenido`);if(n.OLE2FRAME)w.push(`${n.OLE2FRAME} objeto(s) OLE`);if(n.ACAD_PROXY_ENTITY)w.push(`${n.ACAD_PROXY_ENTITY} objeto(s) proxy`);
+ return{buf:binToBytes(L.filter(x=>x!==null).join("\n")).buffer,w}}
+
+/* --- pantalla --- */
+async function modAdd(list){const fs=[...list];let bad=[];
+ for(const f of fs){if(/\.pdf$/i.test(f.name)){if(!MOD.pdfs.includes(f.name))MOD.pdfs.push(f.name);continue}
+  const dwg=/\.dwg$/i.test(f.name);if(!dwg&&!/\.dxf$/i.test(f.name)){bad.push(`${f.name}: solo se aceptan DWG, DXF y PDF.`);continue}
+  $("#modList").textContent=dwg?`Filtrando ${f.name} (DWG a DXF)…`:`Leyendo ${f.name}…`;await new Promise(r=>setTimeout(r,20));
+  try{let buf=await f.arrayBuffer(),av=[];if(dwg){const c=await dwgFiltro(buf);buf=c.buf;av=c.w}const F=modParse(f.name,buf);F.av=av;F.dwg=dwg;MOD.files=MOD.files.filter(x=>x.name!==f.name);MOD.files.push(F)}catch(e){console.error(e);bad.push(`${f.name}: ${e.message||"no se pudo leer"}.`)}}
+ MOD.bad=bad;modClearRes();modShowFiles()}
+function modShowFiles(){const L=MOD.files.map((F,i)=>`✔ ${esc(F.name)} · ${F.sheets||1} lámina${F.sheets>1?"s":""} · ${F.ents.length} textos${F.dwg?" · filtrado a DXF":""}${(F.av||[]).map(x=>`<br>&nbsp;&nbsp;⚠ ${esc(x)}`).join("")}`).concat(MOD.pdfs.map(p=>`· ${esc(p)} · PDF, solo referencia para el chat`),(MOD.bad||[]).map(b=>`⚠ ${esc(b)}`));
+ if(MOD.pdfs.length&&!MOD.files.length)L.push("⚠ Un PDF no se puede modificar aquí. Agrega el DWG o DXF, o usa «Pedirlo por chat».");
+ $("#modList").innerHTML=L.join("<br>");
+ const T={};MOD.files.forEach(F=>F.ents.forEach(E=>{if(!E.tag||E.zona!=="viñeta")return;const k=E.pr&&E.pr.length<40?E.pr:E.tag;const o=T[k]=T[k]||{};const s=E.s.trim();if(s)o[s]=(o[s]||0)+1}));
+ const rows=Object.entries(T).filter(([k,o])=>Object.keys(o).length);$("#modVin").hidden=!rows.length;
+ $("#modVinT").innerHTML=rows.length?`<div style="overflow-x:auto"><table class="ct"><tr><th>Campo</th><th>Valor actual (láminas)</th></tr>${rows.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${Object.entries(o).slice(0,8).map(([s,n])=>`${esc(s)} (${n})`).join(" · ")}${Object.keys(o).length>8?" · …":""}</td></tr>`).join("")}</table></div>`:""}
+function modClearRes(){MOD.ops=[];MOD.pend=[];MOD.out=[];MOD.log=[];$("#modRes").hidden=true;$("#modOps").innerHTML="";$("#modOut").textContent="";$("#btnModPdf").hidden=true;$("#btnModDl").hidden=true;fStatus()}
+async function modVer(){micStop();const t=$("#modTxt").value.trim();if(!MOD.files.length){toast(MOD.pdfs.length?"Agrega el DWG o DXF, o usa «Pedirlo por chat»":"Primero arrastra los planos (DWG o DXF)");return}if(!t){toast("Dicta o escribe la modificación");return}
+ modClearRes();for(const c of modClauses(t)){const op=modLocal(c);if(op)MOD.ops.push(op);else MOD.pend.push(c)}
+ if(MOD.pend.length&&engineOn()){$("#modRes").hidden=false;$("#modOps").textContent="Interpretando con Claude…";try{const r=await modIA(MOD.pend);MOD.ops.push(...r.ops);MOD.pend=r.pend}catch(e){console.error(e)}}
+ modRender();$("#modRes").scrollIntoView({behavior:"smooth",block:"start"})}
+function modRender(){const H=[];
+ MOD.ops.forEach((op,i)=>{const on=op.hits.filter(h=>h.on&&!h.same).length,tit=op.k==="campo"?`Campo «${op.campo}» → «${op.hits[0].after}»`:op.del?`Borrar «${op.find}»`:`«${op.find}» → «${op.hits.length?op.hits[0].nu?.[0]??op.to:op.to}»`;
+  H.push(`<div class="mop"><div><b>${esc(tit)}</b> <span class="sub" data-c="${i}">${op.hits.length?`${on} de ${op.hits.length} seleccionados`:"sin cambios automáticos"}</span></div><div class="sub">${esc(op.src)}${op.ia?" · interpretado por Claude: revisar":""}</div>`);
+  if(op.hits.length)H.push(`<details ${op.hits.length<=6?"open":""}><summary>Ver dónde cambia</summary><div class="opts"><label><input type="checkbox" data-all="${i}" ${on===op.hits.filter(h=>!h.same).length&&on?"checked":""}> <b>Todos</b></label>${op.hits.map((h,k)=>`<label><input type="checkbox" data-o="${i}" data-h="${k}" ${h.on&&!h.same?"checked":""} ${h.same?"disabled":""}> <span class="chip ver">${esc(h.lam||h.F.name)}</span><span class="chip ver">${esc(h.E.tag?h.E.zona+" · "+h.E.tag:h.E.zona)}</span> <s>${esc(h.E.s.slice(0,160)||"(vacío)")}</s> → <b>${esc(h.after.slice(0,160)||"(vacío)")}</b>${h.same?" · ya está así":""}${h.largo?' <span class="chip Media">MÁS LARGO: REVISAR QUE QUEPA</span>':""}${h.E.fld?' <span class="chip Media">PUEDE SER CAMPO AUTOMÁTICO: VERIFICAR EN AUTOCAD</span>':""}</label>`).join("")}</div></details>`);
+  if(op.man&&op.man.length){const c={};op.man.forEach(x=>c[x]=(c[x]||0)+1);H.push(`<div class="engine off" style="margin-top:6px">También aparece en ${Object.entries(c).map(([k,n])=>`${n} ${k}${n>1?(k==="directriz"?"":"s"):""}`.replace(/(\d+) directriz$/,(m,x)=>x>1?x+" directrices":m)).join(", ")}: la app no los modifica; cámbialos en AutoCAD o pídelo por chat.</div>`)}
+  H.push("</div>")});
+ if(MOD.pend.length)H.push(`<div class="mop"><b>No se pudo aplicar</b><ul>${MOD.pend.map(p=>`<li>${esc(p)}</li>`).join("")}</ul><div class="sub">No encontré ese texto o campo en el plano, o no es un cambio de texto. Dilo como «donde dice … poner …», con el texto tal como aparece, o usa «Pedirlo por chat».</div></div>`);
+ $("#modOps").innerHTML=H.join("");$("#modRes").hidden=false;$("#btnModApl").hidden=!MOD.ops.some(o=>o.hits.length)}
+$("#modOps").addEventListener("change",e=>{const d=e.target.dataset;if(d.all!==undefined){const op=MOD.ops[d.all];op.hits.forEach(h=>h.on=e.target.checked);document.querySelectorAll(`#modOps input[data-o="${d.all}"]`).forEach(x=>{if(!x.disabled)x.checked=e.target.checked})}else if(d.o!==undefined)MOD.ops[d.o].hits[d.h].on=e.target.checked;else return;
+ const i=d.all??d.o,op=MOD.ops[i];document.querySelector(`#modOps [data-c="${i}"]`).textContent=`${op.hits.filter(h=>h.on&&!h.same).length} de ${op.hits.length} seleccionados`;MOD.out=[];MOD.log=[];$("#btnModPdf").hidden=true;$("#btnModDl").hidden=true;$("#modOut").textContent="";fStatus()});
+/* escribe solo las líneas de los textos cambiados y comprueba el resultado releyéndolo */
+function modBuild(){const out=[],log=[];let over=0;
+ MOD.files.forEach(F=>{const by=new Map();MOD.ops.forEach(op=>op.hits.forEach(h=>{if(h.F===F&&h.on&&!h.same){if(!by.has(h.E))by.set(h.E,[]);by.get(h.E).push(h)}}));if(!by.size)return;
+  const L=F.L.slice(),exp=new Map();
+  by.forEach((hs,E)=>{const mt=E.t==="MTEXT";let raw;const st=hs.find(h=>h.set);if(st){raw=modEsc(st.after,mt);over+=hs.length-1}
+   else{const R=[];hs.forEach(h=>h.rg.forEach((r,k)=>{if(R.some(q=>r[0]<=q.b&&r[1]>=q.a))over++;else R.push({a:r[0],b:r[1],nu:h.nu[k]})}));R.sort((x,y)=>y.a-x.a);raw=E.raw;
+    R.forEach(r=>{const V=E.vis.slice(r.a,r.b+1);let keep="";for(let k=1;k<V.length;k++)keep+=E.raw.slice(V[k-1].b,V[k].a);raw=raw.slice(0,V[0].a)+modEsc(r.nu,mt)+keep+raw.slice(V[V.length-1].b)})}
+   const cr=/\r$/.test(L[E.idx[0]])?"\r":"";
+   if(!mt)L[E.idx[0]]=F.enc(raw)+cr;
+   else{const ch=[];let p=0;const cs=raw.match(/\\U\+[0-9A-Fa-f]{4}|%%[cdp%]|%%\d{3}|\\[A-Za-z][^;\\]{0,60};|\\.|[^]/gu)||[];while(cs.length-p>250){ch.push(cs.slice(p,p+250).join(""));p+=250}const last=cs.slice(p).join("");const first=E.idx[0]-1;
+    E.idx.forEach(x=>{L[x-1]=null;L[x]=null});L[first]=ch.map(c=>"  3"+cr+"\n"+F.enc(c)+cr+"\n").join("")+"  1"+cr+"\n"+F.enc(last)+cr}
+   const s=modVis(raw,mt).map(x=>x.c).join("");exp.set(E.h+"|"+E.t,s);log.push({f:F.name,lam:(F.lam[E.h]||[]).join(", "),z:E.tag?E.zona+" · "+E.tag:E.zona,a:E.s,b:s})});
+  const bytes=binToBytes(L.filter(x=>x!==null).join("\n"));const G=modParse(F.name,bytes.buffer);
+  const m=new Map(G.ents.map(E=>[E.h+"|"+E.t,E.s]));let mal=0;exp.forEach((s,h)=>{if((m.get(h)??"")!==s)mal++});
+  if(G.ents.length+G.manual.length<F.ents.length+F.manual.length-[...exp.values()].filter(x=>!x.trim()).length)throw new Error(F.name+": el archivo resultante perdió textos; no se generó");
+  if(mal)throw new Error(`${F.name}: ${mal} texto(s) no quedaron como se esperaba; no se generó el archivo`);
+  out.push({name:F.name.replace(/\.(dxf|dwg)$/i,"")+"_MOD.dxf",blob:new Blob([bytes],{type:"application/dxf"})})});
+ return{out,log,over}}
+async function modDownload(){if(!MOD.out.length)return;if(MOD.out.length===1)return saveBlob(MOD.out[0].blob,MOD.out[0].name);
+ const fs=[];for(const o of MOD.out)fs.push({name:o.name,data:new Uint8Array(await o.blob.arrayBuffer())});return saveBlob(zipStore(fs),`Planos_Modificados_${slugName(U($("#pNombre").value.trim())||"Proyecto")}_${today()}.zip`)}
+async function modAplicar(){try{const r=modBuild();if(!r.out.length){toast("No hay cambios seleccionados");return}MOD.out=r.out;MOD.log=r.log;fStatus();
+  $("#modOut").textContent=`Listo: ${r.log.length} texto${r.log.length>1?"s":""} modificado${r.log.length>1?"s":""} en ${r.out.length} archivo${r.out.length>1?"s":""}.${r.over?` ${r.over} cambio(s) caían sobre un mismo texto y se aplicó solo el primero: revisar.`:""} Abre el DXF en AutoCAD, revísalo y guárdalo como DWG.`;
+  $("#btnModPdf").hidden=false;$("#btnModDl").hidden=false;await modDownload()}catch(e){console.error(e);$("#modOut").textContent="No se pudo aplicar: "+(e.message||e)}}
+async function pdfMod(){const proj=U($("#pNombre").value.trim());const P=new MiniPDF({logo:await logoJpeg(),title:"REGISTRO DE MODIFICACIONES",sub:proj,date:today()});
+ P.space(10);P.para("REGISTRO DE MODIFICACIONES DE PLANOS",{size:20,bold:true,color:"1F3864",center:true,after:6});if(proj)P.para(proj,{size:14,color:"2E5395",center:true,after:14});
+ P.para("Modificaciones solicitadas",{size:11,bold:true,color:"1F3864",after:4});MOD.ops.filter(o=>o.hits.some(h=>h.on&&!h.same)).forEach(o=>P.para("• "+o.src,{size:9}));
+ P.space(6);P.para("Textos modificados",{size:11,bold:true,color:"1F3864",after:4});
+ P.table(["N°","Archivo / lámina","Ubicación","Antes","Después"],MOD.log.map((l,i)=>[{text:String(i+1),center:true},l.f+(l.lam?" · "+l.lam:""),l.z,l.a.slice(0,300)||"(vacío)",l.b.slice(0,300)||"(vacío)"]),[600,2500,1700,2560,2560],{size:8});
+ const man=MOD.ops.filter(o=>o.man&&o.man.length);if(MOD.pend.length||man.length){P.para("Pendientes",{size:11,bold:true,color:"1F3864",after:4});MOD.pend.forEach(p=>P.para("• No aplicado: "+p,{size:9}));man.forEach(o=>P.para(`• «${o.find}» también aparece en ${o.man.length} cota(s), directriz(ces), tabla(s) o atributo(s) multilínea: cambiar en AutoCAD.`,{size:9}))}
+ if($("#modFir").checked){const f=(window.ING_NORMA&&ING_NORMA.firma)||[];P.need(100);P.space(55);P.para("______________________________",{size:10,center:true,after:2});f.forEach((x,i)=>P.para(x,{size:10,bold:!i,center:true,after:1}))}
+ return P.blob()}
+const modPdfName=()=>`Registro_Modificaciones_${slugName(U($("#pNombre").value.trim())||"Proyecto")}_${today()}.pdf`;
+function promptMod(){const t=$("#modTxt").value.trim(),n=[...MOD.files.map(f=>f.name),...MOD.pdfs];
+ return `Modifica estos planos${projTxt()} (estructurales, de AutoCAD). Te los adjunto en este mensaje.${n.length?`\nArchivos: ${n.join(", ")}.`:""}
+Modificaciones pedidas (dictadas por voz):\n${t}
+Si es DWG, pásalo primero por el filtro (DXF). Trabaja sobre el DXF y entrégame el DXF modificado, sin cambiar nada más, junto con un registro de los cambios (lámina, antes, después). Si algo no está claro o falta el DWG o DXF, pregúntame antes de modificar.`}
+
+/* --- micrófono --- */
+let mic=null,micOn=false;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function micUI(m){const b=$("#btnMic");b.setAttribute("aria-pressed",micOn);b.textContent=micOn?"⏹ Terminar":"🎤 Hablar";b.classList.toggle("on",micOn);if(m!==undefined)$("#micMsg").textContent=m}
+function micPut(t){t=t.trim();if(!t)return;const a=$("#modTxt");a.value=(a.value.trimEnd()+(a.value.trim()?" ":"")+t);a.scrollTop=a.scrollHeight}
+function micStop(){if(!micOn)return;micOn=false;try{mic&&mic.stop()}catch(e){}if(mic&&mic._int){micPut(mic._int);mic._int="";mic._fin=true}micUI("")}
+function micStart(){if(!SR){micUI("Este navegador no permite dictar aquí. Usa Chrome o Edge, o el micrófono del teclado dentro del cuadro de texto.");$("#modTxt").focus();return}
+ const r=mic=new SR();r.lang="es-CL";r.interimResults=true;r.continuous=!/Android|iPhone|iPad/i.test(navigator.userAgent);r._int="";let done=0;
+ r.onresult=e=>{if(r._fin)return;let it="";for(let i=done;i<e.results.length;i++){const x=e.results[i],s=x[0].transcript;if(x.isFinal){micPut(s);done=i+1}else it+=s}r._int=it;micUI(it?"… "+it:"Escuchando…")};
+ r.onerror=e=>{const m={"not-allowed":"El micrófono está bloqueado: permítelo en el candado de la barra de direcciones.","service-not-allowed":"El dictado no está permitido en este navegador.","audio-capture":"No se encontró un micrófono.",network:"El dictado necesita conexión a internet."}[e.error];if(m){micOn=false;micUI(m)}};
+ r.onend=()=>{if(r!==mic)return;if(r._int&&!r._fin){micPut(r._int);r._int=""}if(micOn)micStart();else if(!$("#micMsg").textContent.match(/bloqueado|permitido|encontró|conexión/))micUI("")};
+ try{r.start();micOn=true;micUI("Escuchando…")}catch(e){micOn=false;micUI("No se pudo iniciar el micrófono.")}}
+$("#btnMic").onclick=()=>micOn?micStop():micStart();
+$("#btnModClr").onclick=()=>{micStop();$("#modTxt").value="";modClearRes()};
+$("#modTxt").addEventListener("input",()=>{if(!$("#modRes").hidden)modClearRes()});
+$("#btnModVer").onclick=modVer;$("#btnModApl").onclick=modAplicar;$("#btnModDl").onclick=modDownload;
+$("#btnModChat").onclick=()=>{micStop();if(!$("#modTxt").value.trim()){toast("Dicta o escribe la modificación");return}openChatWith(promptMod(),"Chat abierto: adjunta los planos (DWG o DXF) y envía.")};
+$("#btnModPdf").onclick=async()=>{toast("Generando PDF…");try{await emitirPdf(pdfMod,modPdfName())}catch(e){console.error(e);toast("No se pudo generar el PDF")}};
+{const d=$("#dropMod");d.onclick=()=>$("#modIn").click();d.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#modIn").click()}};$("#modIn").onclick=e=>e.stopPropagation();$("#modIn").onchange=e=>{const f=[...e.target.files];e.target.value="";modAdd(f)};
+ d.addEventListener("dragover",()=>d.classList.add("over"));d.addEventListener("dragleave",()=>d.classList.remove("over"));document.addEventListener("drop",()=>d.classList.remove("over"))}
+document.querySelectorAll(".steps4 button").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.t!=="5")micStop()}));
+/* carpeta y «Nuevo set de planos» */
+const _ff5=folderFiles;folderFiles=async function(){const out=await _ff5();if(MOD.out.length){MOD.out.forEach(o=>out.push({path:`5 Modificación/${o.name}`,blob:o.blob}));out.push({path:`5 Modificación/${modPdfName()}`,blob:await pdfMod()})}return out};
+const _ra5=resetAll;resetAll=function(){micStop();MOD.files=[];MOD.pdfs=[];MOD.bad=[];$("#modTxt").value="";modClearRes();modShowFiles();_ra5()};
+try{if(localStorage.getItem("ing-revisor-tab")==="5")document.querySelector('.steps4 button[data-t="5"]').click()}catch(e){}
+fStatus();
 </script>
 
 <script>
-/* App instalable (PWA) — versión 20261231-1200. Funciona sin conexión y se actualiza sola al abrirla con internet. */
+/* App instalable (PWA) — versión 20261231-1415. Funciona sin conexión y se actualiza sola al abrirla con internet. */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {

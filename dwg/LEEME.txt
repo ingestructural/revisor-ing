@@ -1,0 +1,2 @@
+Conversor DWG a DXF: @mlightcad/libredwg-web 0.10.5 (basado en GNU LibreDWG), sin modificar.
+Licencia GPL-3.0 (ver LICENSE-GPL-3.0.txt). Codigo fuente: https://github.com/mlightcad/libredwg-web
